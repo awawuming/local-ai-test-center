@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="本地 Ollama 模型自动化测试控制台">
+  <title>Local AI Test Center</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <aside class="sidebar">
+    <a class="brand" href="#console" aria-label="Local AI Test Center 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M9 7.5h14M9 24.5h14M12 7.5v5l6.5 7-6.5 5v-5M20 7.5v5l-6.5 7 6.5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-copy"><strong>LOCAL AI</strong><small>TEST CENTER</small></span>
+    </a>
+
+    <nav class="nav" aria-label="主导航">
+      <a class="nav-link active" href="#console">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        测试控制台
+      </a>
+      <a class="nav-link" href="#results">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5h10M9 12h10M9 19h10M4 5h.01M4 12h.01M4 19h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        逐项结果
+      </a>
+      <a class="nav-link" href="/report" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        HTML 报告
+      </a>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+    <section class="service-card" aria-label="Ollama 服务状态">
+      <div class="service-card-top">
+        <span class="service-icon" aria-hidden="true">◉</span>
+        <span id="sidebar-status" class="service-status">正在检查服务</span>
+      </div>
+      <strong>Ollama Service</strong>
+      <p id="sidebar-url">127.0.0.1:11434</p>
+      <span id="model-count" class="model-count">模型清单加载中</span>
+    </section>
+    <p class="local-only"><span aria-hidden="true">⌁</span> 仅本机访问 · 数据不出设备</p>
+  </aside>
+
+  <main class="main">
+    <header class="hero" id="console">
+      <div>
+        <p class="eyebrow"><span></span> LOCAL MODEL ASSURANCE</p>
+        <h1>让每一次回答，<br><span>都有据可查。</span></h1>
+        <p class="hero-description">选择模型与测试场景，在一个工作台完成验证、追踪与报告。</p>
+      </div>
+      <button id="refresh-button" class="button button-secondary refresh-button" type="button">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6v5h-5M4 18v-5h5M18.5 9A7 7 0 0 0 6 6.5L4 11m16 2-2 4.5A7 7 0 0 1 5.5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        刷新状态
+      </button>
+    </header>
+
+    <section class="stats-grid" aria-label="最近一次测试统计">
+      <article class="stat-card">
+        <div class="stat-label"><span>用例总数</span><span class="stat-icon">Σ</span></div>
+        <strong id="stat-total" class="stat-value">—</strong>
+        <p>本次执行的测试数量</p>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label"><span>通过率</span><span class="stat-icon">↗</span></div>
+        <strong id="stat-rate" class="stat-value">—</strong>
+        <p id="stat-skipped">等待首次运行</p>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label"><span>通过用例</span><span class="stat-icon">✓</span></div>
+        <strong id="stat-passed" class="stat-value">—</strong>
+        <p id="stat-failed">结果将在运行后更新</p>
+      </article>
+      <article class="stat-card accent-card">
+        <div class="stat-label"><span>执行耗时</span><span class="stat-icon">◷</span></div>
+        <strong id="stat-duration" class="stat-value">—</strong>
+        <p>从请求发起到结果归档</p>
+      </article>
+    </section>
+
+    <div class="workspace">
+      <form id="test-form" class="panel config-panel">
+        <div class="panel-heading">
+          <div><span class="section-number">01</span><h2>测试配置</h2></div>
+          <span class="subtle-badge">PYTEST</span>
+        </div>
+
+        <fieldset class="field-group">
+          <legend>测试范围</legend>
+          <div class="suite-grid">
+            <label class="suite-option">
+              <input type="radio" name="suite" value="all" checked>
+              <span><strong>完整测试</strong><small>单元测试 + 真实模型</small></span>
+              <span class="radio-dot" aria-hidden="true"></span>
+            </label>
+            <label class="suite-option">
+              <input type="radio" name="suite" value="offline">
+              <span><strong>快速离线</strong><small>无需启动 Ollama</small></span>
+              <span class="radio-dot" aria-hidden="true"></span>
+            </label>
+            <label class="suite-option">
+              <input type="radio" name="suite" value="api">
+              <span><strong>真实 API</strong><small>只验证模型接口与回答</small></span>
+              <span class="radio-dot" aria-hidden="true"></span>
+            </label>
+            <label class="suite-option">
+              <input type="radio" name="suite" value="errors">
+              <span><strong>异常处理</strong><small>模拟超时与连接失败</small></span>
+              <span class="radio-dot" aria-hidden="true"></span>
+            </label>
+            <label class="suite-option suite-wide">
+              <input type="radio" name="suite" value="response">
+              <span><strong>响应校验</strong><small>JSON 结构、字段类型与边界数据</small></span>
+              <span class="radio-dot" aria-hidden="true"></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="model-settings">
+          <label class="field-group" for="model-select">
+            <span class="field-label">目标模型</span>
+            <span class="select-wrap">
+              <select id="model-select" required disabled>
+                <option>正在读取模型…</option>
+              </select>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </label>
+          <label class="field-group" for="timeout-input">
+            <span class="field-label">超时时间</span>
+            <span class="number-wrap"><input id="timeout-input" type="number" min="1" max="1800" value="180" required disabled><span>秒</span></span>
+          </label>
+        </div>
+
+        <fieldset class="field-group cases-fieldset">
+          <div class="legend-row">
+            <legend>提示词场景</legend>
+            <button id="select-all-button" class="text-button" type="button">清空</button>
+          </div>
+          <div id="case-list" class="case-list">
+            <div class="case-loading"><span class="spinner"></span> 正在读取测试场景…</div>
+          </div>
+          <p id="case-count" class="field-hint">真实 API 测试可自由选择场景</p>
+        </fieldset>
+
+        <button id="run-button" class="button button-primary run-button" type="submit" disabled>
+          <span class="run-button-content">
+            <svg class="play-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 9 6-9 6V6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="run-button-label">开始测试</span>
+          </span>
+          <span aria-hidden="true" class="button-arrow">↗</span>
+        </button>
+        <p class="run-note"><span aria-hidden="true">◇</span> 测试在本地 pytest 进程中执行，不会上传提示词或结果</p>
+      </form>
+
+      <section class="panel execution-panel" aria-labelledby="execution-title">
+        <div class="panel-heading">
+          <div><span class="section-number">02</span><h2 id="execution-title">执行监视器</h2></div>
+          <span id="run-status" class="status-pill status-idle"><span class="status-symbol">○</span><span>等待运行</span></span>
+        </div>
+        <div class="execution-meta">
+          <div><span>当前任务</span><strong id="current-task">尚未启动测试</strong></div>
+          <div class="elapsed-box"><span>ELAPSED</span><strong id="run-elapsed">0.0 s</strong></div>
+        </div>
+        <div id="progress-track" class="progress-track" hidden><span></span></div>
+        <div class="terminal">
+          <div class="terminal-header">
+            <div class="terminal-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>PYTEST OUTPUT</span>
+            <button id="copy-log-button" class="terminal-action" type="button" title="复制完整日志">复制日志</button>
+          </div>
+          <pre id="terminal-output" tabindex="0" aria-label="pytest 实时输出">欢迎使用 Local AI Test Center。
+
+选择左侧测试范围，然后点击「开始测试」。
+真实 API 测试会调用本机 Ollama，离线测试通常在一秒内完成。</pre>
+        </div>
+        <div class="execution-footer">
+          <p id="execution-hint"><span class="hint-dot"></span> 准备就绪，等待你的指令</p>
+          <a id="report-link" class="report-link" href="/report" target="_blank" rel="noopener" hidden>查看完整报告 <span>↗</span></a>
+        </div>
+      </section>
+    </div>
+
+    <section id="results" class="panel results-panel" aria-labelledby="results-title">
+      <div class="results-heading">
+        <div class="panel-heading">
+          <div><span class="section-number">03</span><h2 id="results-title">逐项结果</h2></div>
+          <span id="results-count" class="subtle-badge">0 ITEMS</span>
+        </div>
+        <label class="result-filter">筛选
+          <select id="result-filter">
+            <option value="all">全部结果</option>
+            <option value="passed">仅通过</option>
+            <option value="failed">仅失败</option>
+            <option value="skipped">仅跳过</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">状态</th><th scope="col">测试用例</th><th scope="col">耗时</th><th scope="col">详情</th></tr></thead>
+          <tbody id="results-body"></tbody>
+        </table>
+        <div id="results-empty" class="empty-state">
+          <span class="empty-icon" aria-hidden="true">⌁</span>
+          <strong>还没有测试结果</strong>
+          <p>完成一次运行后，这里会展示每个用例的状态、耗时与失败原因。</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer"><span>LOCAL AI TEST CENTER</span><span>Built for reliable local intelligence.</span></footer>
+  </main>
+
+  <div id="toast" class="toast" role="alert" aria-live="polite" hidden></div>
+</body>
+</html>

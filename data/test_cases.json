@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "id": "addition",
+      "prompt": "只回答数字：1+1等于几？不要输出推理过程或其他文字。",
+      "rules": [
+        {
+          "type": "contains_any",
+          "values": ["2", "二"]
+        }
+      ]
+    },
+    {
+      "id": "capital",
+      "prompt": "中国的首都是哪里？只回答城市名称，不要输出其他内容。",
+      "rules": [
+        {
+          "type": "contains_all",
+          "values": ["北京"]
+        }
+      ]
+    },
+    {
+      "id": "json_format",
+      "prompt": "只输出一个 JSON 对象：{\"status\":\"ok\"}。不要输出 Markdown、推理过程或其他文字。",
+      "rules": [
+        {
+          "type": "json_object",
+          "expected": {
+            "status": "ok"
+          }
+        }
+      ]
+    }
+  ]
+}
