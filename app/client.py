@@ -88,7 +88,9 @@ class OllamaClient:
             logger.error("Ollama 请求失败：%s", exc)
             raise OllamaRequestError(f"Ollama 请求失败：{exc}") from exc
 
-    def send_prompt(self, prompt: str) -> requests.Response:
+    def send_prompt(
+        self, prompt: str, *, response_format: str | None = None
+    ) -> requests.Response:
         """Send one non-streaming chat request and return its raw response."""
 
         if not isinstance(prompt, str) or not prompt.strip():
@@ -98,6 +100,8 @@ class OllamaClient:
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
         }
+        if response_format is not None:
+            payload["format"] = response_format
         logger.info("开始调用本地模型：model=%s", self.settings.model)
         started = time.perf_counter()
         response = self._request("POST", self.settings.chat_url, json=payload)
