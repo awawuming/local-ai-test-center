@@ -3,6 +3,7 @@
 const state = {
   bootstrap: null,
   running: false,
+  cancelling: false,
   results: [],
   output: "",
   pollTimer: null,
@@ -21,6 +22,7 @@ const elements = {
   casesFieldset: document.querySelector(".cases-fieldset"),
   run: $("run-button"),
   runLabel: $("run-button-label"),
+  cancel: $("cancel-button"),
   status: $("run-status"),
   currentTask: $("current-task"),
   elapsed: $("run-elapsed"),
@@ -47,6 +49,8 @@ const suiteLabels = {
 const runStatus = {
   idle: { label: "等待运行", symbol: "○", hint: "准备就绪，等待你的指令" },
   running: { label: "正在执行", symbol: "◌", hint: "pytest 正在运行，请保持此窗口开启" },
+  cancelling: { label: "正在取消", symbol: "◌", hint: "正在终止 pytest 进程，请稍候" },
+  cancelled: { label: "已取消", symbol: "–", hint: "测试已取消，未完成的结果不会作为报告结论" },
   passed: { label: "全部通过", symbol: "✓", hint: "运行完成，所有已执行检查均通过" },
   failed: { label: "存在问题", symbol: "×", hint: "运行完成，请检查失败明细或终端日志" },
 };
@@ -99,6 +103,9 @@ function updateControls() {
   elements.run.disabled = state.running || !state.bootstrap;
   elements.run.classList.toggle("is-running", state.running);
   elements.runLabel.textContent = state.running ? "测试执行中" : "开始测试";
+  elements.cancel.hidden = !state.running;
+  elements.cancel.disabled = !state.running || state.cancelling;
+  elements.cancel.textContent = state.cancelling ? "正在取消…" : "取消测试";
   elements.refresh.disabled = state.running;
 }
 
@@ -240,7 +247,9 @@ function renderResults() {
 
 function renderRun(run) {
   const meta = runStatus[run.status] || runStatus.idle;
-  state.running = run.status === "running";
+  const active = ["running", "cancelling"].includes(run.status);
+  state.running = active;
+  state.cancelling = run.status === "cancelling";
   elements.status.className = `status-pill status-${run.status}`;
   elements.status.replaceChildren();
   const symbol = document.createElement("span");
@@ -249,7 +258,7 @@ function renderRun(run) {
   const label = document.createElement("span");
   label.textContent = meta.label;
   elements.status.append(symbol, label);
-  elements.progress.hidden = !state.running;
+  elements.progress.hidden = !active;
   elements.elapsed.textContent = `${Number(run.elapsed || 0).toFixed(1)} s`;
   elements.currentTask.textContent = run.status === "idle"
     ? "尚未启动测试" : (suiteLabels[run.suite] || "pytest 测试任务");
@@ -262,13 +271,16 @@ function renderRun(run) {
     const nearBottom = elements.terminal.scrollHeight - elements.terminal.scrollTop - elements.terminal.clientHeight < 60;
     state.output = run.output;
     elements.terminal.textContent = run.output;
-    if (nearBottom || state.running) elements.terminal.scrollTop = elements.terminal.scrollHeight;
+    if (nearBottom || active) elements.terminal.scrollTop = elements.terminal.scrollHeight;
   }
   if (run.results) {
     state.results = run.results.tests || [];
     renderStats(run.results.summary, run.elapsed);
     renderResults();
     elements.report.hidden = false;
+  } else if (run.status === "cancelled") {
+    $("stat-skipped").textContent = "测试已取消";
+    $("stat-failed").textContent = "未生成报告";
   }
   updateControls();
 }
@@ -296,10 +308,11 @@ async function pollRun() {
     const run = await request("/api/status");
     const wasRunning = state.running;
     renderRun(run);
-    if (run.status === "running") {
+    if (["running", "cancelling"].includes(run.status)) {
       state.pollTimer = setTimeout(pollRun, 700);
     } else if (wasRunning) {
       if (run.status === "passed") showToast("测试完成，所有已执行检查均通过。");
+      else if (run.status === "cancelled") showToast("测试已取消。");
       else showToast("测试已完成，但存在失败或启动错误，请查看结果明细。");
     }
   } catch (error) {
@@ -325,6 +338,7 @@ async function startRun(event) {
   elements.terminal.textContent = "正在启动 pytest…\n";
   resetStats();
   state.running = true;
+  state.cancelling = false;
   elements.currentTask.textContent = suiteLabels[suite];
   updateControls();
   try {
@@ -342,12 +356,29 @@ async function startRun(event) {
     pollRun();
   } catch (error) {
     state.running = false;
+    state.cancelling = false;
     updateControls();
     showToast(`无法启动测试：${error.message}`);
   }
 }
 
+async function cancelRun() {
+  if (!state.running || state.cancelling) return;
+  state.cancelling = true;
+  updateControls();
+  try {
+    const run = await request("/api/cancel", { method: "POST" });
+    renderRun(run);
+    pollRun();
+  } catch (error) {
+    state.cancelling = false;
+    updateControls();
+    showToast(`无法取消测试：${error.message}`);
+  }
+}
+
 elements.form.addEventListener("submit", startRun);
+elements.cancel.addEventListener("click", cancelRun);
 elements.refresh.addEventListener("click", loadBootstrap);
 elements.resultFilter.addEventListener("change", renderResults);
 document.querySelectorAll('input[name="suite"]').forEach((input) => {

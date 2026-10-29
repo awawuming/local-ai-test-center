@@ -1048,7 +1048,7 @@
                 <button class="arch-node data" data-node="data">
                   <span class="node-title">测试数据</span>
                   <span class="node-sub">3 组提示词，每组包含确定性规则</span>
-                  <span class="node-tag">data/test_cases.json</span>
+                  <span class="node-tag">app/data/test_cases.json</span>
                 </button>
                 <button class="arch-node output" data-node="reports">
                   <span class="node-title">报告产物</span>
@@ -1134,7 +1134,7 @@
               <div class="flow-step">
                 <span class="step-no">01</span>
                 <h3>加载提示词用例</h3>
-                <p><code>conftest.py</code> 从 <code>data/test_cases.json</code> 参数化 <code>api_case</code>。</p>
+                <p><code>conftest.py</code> 从 <code>app/data/test_cases.json</code> 参数化 <code>api_case</code>。</p>
               </div>
               <div class="flow-step">
                 <span class="step-no">02</span>
@@ -1427,14 +1427,14 @@ reports/web-results.md</code>
           </article>
 
           <article class="module-card" data-layer="web">
-            <div class="module-top"><code>web/app.js</code><span class="module-lines">374 行</span></div>
+            <div class="module-top"><code>app/static/app.js</code><span class="module-lines">405 行</span></div>
             <h3>前端交互</h3>
             <p>加载 bootstrap、启动运行、轮询状态、渲染统计和逐项结果。</p>
             <div class="look"><strong>先看：</strong><code>startRun()</code>、<code>pollRun()</code>、<code>renderResults()</code>。</div>
           </article>
 
           <article class="module-card" data-layer="web">
-            <div class="module-top"><code>web/index.html</code><span class="module-lines">226 行</span></div>
+            <div class="module-top"><code>app/static/index.html</code><span class="module-lines">229 行</span></div>
             <h3>控制台结构</h3>
             <p>测试配置、执行监视器、统计卡片、结果表和报告入口。</p>
             <div class="look"><strong>先看：</strong>与 JS 对应的元素 id，以及表单的 suite 选项。</div>
@@ -1476,7 +1476,7 @@ reports/web-results.md</code>
             <span class="time">HALF DAY · 动手改造</span>
             <h3>新增一条规则和一个测试</h3>
             <ol>
-              <li>在 <code>data/test_cases.json</code> 新增一组提示词。</li>
+              <li>在 <code>app/data/test_cases.json</code> 新增一组提示词。</li>
               <li>在 <code>app/validation.py</code> 理解规则校验入口。</li>
               <li>补一个离线测试，再补一个失败路径测试。</li>
               <li>通过 Web 或 CLI 生成 JSON / Markdown 报告。</li>
@@ -1576,7 +1576,7 @@ reports/web-results.md</code>
     const nodeDetails = {
       web: {
         title: "Web 控制台",
-        file: "app/web.py · web/index.html · web/app.js",
+        file: "app/web.py · app/static/index.html · app/static/app.js",
         body: "浏览器侧的入口。它把用户选择转换成 pytest 参数，启动子进程，并通过状态轮询更新界面。",
         points: [
           "固定静态资源白名单，未知路径直接 404。",
@@ -1620,7 +1620,7 @@ reports/web-results.md</code>
         body: "真实 API 测试的控制中心：决定是否运行、运行哪些提示词、如何复用模型响应。",
         points: [
           "没有 --run-api 时给 api 用例添加 skip marker。",
-          "参数化 api_case 来自 data/test_cases.json。",
+          "参数化 api_case 来自 app/data/test_cases.json。",
           "api_response 按 case_id 缓存一次请求。"
         ]
       },
@@ -1676,7 +1676,7 @@ reports/web-results.md</code>
       },
       data: {
         title: "测试数据",
-        file: "data/test_cases.json",
+        file: "app/data/test_cases.json",
         body: "项目自带三组提示词：加法、首都、JSON 格式。每组都配置了确定性检查规则。",
         points: [
           "addition：包含 2 或 二。",

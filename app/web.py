@@ -15,16 +15,18 @@ import webbrowser
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import TypedDict
 from urllib.parse import urlsplit
 
 from .cases import load_test_cases
 from .client import OllamaClient
-from .config import PROJECT_ROOT, load_config
+from .config import PACKAGE_ROOT, load_config
 from .errors import ConfigError, OllamaError
 
-STATIC_DIR = PROJECT_ROOT / "web"
-REPORT_PATH = PROJECT_ROOT / "reports" / "web-report.html"
-RESULTS_PATH = PROJECT_ROOT / "reports" / "web-results.json"
+STATIC_DIR = PACKAGE_ROOT / "static"
+RUNTIME_ROOT = Path.cwd()
+REPORT_PATH = RUNTIME_ROOT / "reports" / "web-report.html"
+RESULTS_PATH = RUNTIME_ROOT / "reports" / "web-results.json"
 SUITES = {"all", "offline", "api", "errors", "response"}
 REAL_API_SUITES = {"all", "api"}
 STATIC_FILES = {
@@ -134,12 +136,22 @@ def get_bootstrap() -> dict:
     }
 
 
+class RunState(TypedDict):
+    run_id: str
+    suite: str
+    status: str
+    output: str
+    results: dict | None
+    returncode: int | None
+    elapsed: float
+
+
 class RunManager:
     """Run at most one pytest subprocess and expose snapshots to handlers."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._state = {
+        self._state: RunState = {
             "run_id": "",
             "suite": "",
             "status": "idle",
@@ -149,11 +161,13 @@ class RunManager:
             "elapsed": 0.0,
         }
         self._started_monotonic = 0.0
+        self._process: subprocess.Popen[str] | None = None
+        self._cancel_requested = False
 
     def snapshot(self) -> dict:
         with self._lock:
             state = dict(self._state)
-            if state["status"] == "running":
+            if state["status"] in {"running", "cancelling"}:
                 state["elapsed"] = round(time.monotonic() - self._started_monotonic, 1)
             return state
 
@@ -164,7 +178,7 @@ class RunManager:
 
     def start(self, command: list[str], suite: str) -> dict:
         with self._lock:
-            if self._state["status"] == "running":
+            if self._state["status"] in {"running", "cancelling"}:
                 raise RuntimeError("已有测试正在运行，请等待完成")
             run_id = uuid.uuid4().hex
             self._state = {
@@ -177,6 +191,8 @@ class RunManager:
                 "elapsed": 0.0,
             }
             self._started_monotonic = time.monotonic()
+            self._process = None
+            self._cancel_requested = False
 
         thread = threading.Thread(
             target=self._execute,
@@ -187,15 +203,66 @@ class RunManager:
         thread.start()
         return self.snapshot()
 
+    def cancel(self) -> dict:
+        """Request cancellation of the active run and terminate its process."""
+
+        with self._lock:
+            status = self._state["status"]
+            if status == "cancelling":
+                state = dict(self._state)
+                state["elapsed"] = round(time.monotonic() - self._started_monotonic, 1)
+                return state
+            if status != "running":
+                raise RuntimeError("当前没有正在运行的测试")
+
+            self._cancel_requested = True
+            self._state["status"] = "cancelling"
+            self._state["output"] = (
+                self._state["output"] + "\n正在取消测试，正在终止 pytest 进程…\n"
+            )[-250_000:]
+            process = self._process
+            if process is not None:
+                try:
+                    process.terminate()
+                except OSError as exc:
+                    self._cancel_requested = False
+                    self._state["status"] = "running"
+                    self._state["output"] = (self._state["output"] + f"\n取消测试失败：{exc}\n")[
+                        -250_000:
+                    ]
+                    raise OSError(f"取消测试失败：{exc}") from exc
+
+        return self.snapshot()
+
+    def _finish(self, run_id: str, status: str, returncode: int, results: dict | None) -> None:
+        with self._lock:
+            if self._state["run_id"] != run_id:
+                return
+            if self._cancel_requested and status != "cancelled":
+                status = "cancelled"
+                results = None
+            self._state["results"] = results
+            self._state["returncode"] = returncode
+            self._state["status"] = status
+            self._state["elapsed"] = round(time.monotonic() - self._started_monotonic, 1)
+            self._process = None
+
     def _execute(self, command: list[str], run_id: str) -> None:
         returncode = -1
         environment = os.environ.copy()
         environment["PYTHONUTF8"] = "1"
         environment["LATC_RUN_ID"] = run_id
+
+        with self._lock:
+            cancelled_before_start = self._cancel_requested
+        if cancelled_before_start:
+            self._finish(run_id, "cancelled", returncode, None)
+            return
+
         try:
             process = subprocess.Popen(
                 command,
-                cwd=PROJECT_ROOT,
+                cwd=RUNTIME_ROOT,
                 env=environment,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -204,12 +271,33 @@ class RunManager:
                 errors="replace",
                 bufsize=1,
             )
+            with self._lock:
+                self._process = process
+                cancel_requested = self._cancel_requested
+            if cancel_requested:
+                try:
+                    process.terminate()
+                except OSError as exc:
+                    self._append_output(f"\n无法终止 pytest：{exc}\n")
+                    with self._lock:
+                        self._cancel_requested = False
+                        self._state["status"] = "running"
             self._append_output(f"$ python {' '.join(command[2:])}\n\n")
+            assert process.stdout is not None
             for line in process.stdout:
                 self._append_output(line)
             returncode = process.wait()
         except OSError as exc:
             self._append_output(f"\n无法启动 pytest：{exc}\n")
+        finally:
+            with self._lock:
+                self._process = None
+
+        with self._lock:
+            cancelled = self._cancel_requested
+        if cancelled:
+            self._finish(run_id, "cancelled", returncode, None)
+            return
 
         results = None
         try:
@@ -221,11 +309,8 @@ class RunManager:
         except (OSError, json.JSONDecodeError) as exc:
             self._append_output(f"\n读取结构化结果失败：{exc}\n")
 
-        with self._lock:
-            self._state["results"] = results
-            self._state["returncode"] = returncode
-            self._state["status"] = "passed" if returncode == 0 else "failed"
-            self._state["elapsed"] = round(time.monotonic() - self._started_monotonic, 1)
+        status = "passed" if returncode == 0 else "failed"
+        self._finish(run_id, status, returncode, results)
 
 
 class ConsoleServer(ThreadingHTTPServer):
@@ -257,6 +342,15 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def _send_error(self, status: int, message: str) -> None:
         self._send_json({"error": message}, status)
 
+    def _discard_body(self) -> None:
+        """Consume an unread request body so Windows does not reset the connection."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return
+        if 0 < length <= 16_384:
+            self.rfile.read(length)
+
     def _read_json_body(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -264,10 +358,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             raise ValueError("无效的 Content-Length") from exc
         if not 0 < length <= 16_384:
             raise ValueError("请求体为空或过大")
+        body = self.rfile.read(length)
         if self.headers.get_content_type() != "application/json":
             raise ValueError("Content-Type 必须是 application/json")
         try:
-            return json.loads(self.rfile.read(length).decode("utf-8"))
+            return json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("请求体不是有效 JSON") from exc
 
@@ -294,7 +389,19 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send_error(500, str(exc))
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path != "/api/run":
+        path = urlsplit(self.path).path
+        if path == "/api/cancel":
+            self._discard_body()
+            try:
+                state = self.server.manager.cancel()
+                self._send_json(state, status=202)
+            except RuntimeError as exc:
+                self._send_error(409, str(exc))
+            except OSError as exc:
+                self._send_error(500, str(exc))
+            return
+        if path != "/api/run":
+            self._discard_body()
             self._send_error(404, "接口不存在")
             return
         try:

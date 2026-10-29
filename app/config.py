@@ -4,14 +4,28 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .errors import ConfigError
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
+PACKAGE_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = PACKAGE_ROOT.parent
+
+
+def _default_config_path() -> Path:
+    configured = os.environ.get("LATC_CONFIG")
+    if configured:
+        return Path(configured)
+    local = Path.cwd() / "config.json"
+    if local.is_file():
+        return local
+    return PACKAGE_ROOT / "config.json"
+
+
+DEFAULT_CONFIG_PATH = _default_config_path()
 
 
 @dataclass(frozen=True)

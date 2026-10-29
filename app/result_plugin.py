@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-
 _OUTCOME_PRIORITY = {"passed": 0, "skipped": 1, "failed": 2}
 _TEST_MODE_LABELS = {"offline": "离线", "real_api": "真实 API"}
 
@@ -26,11 +25,7 @@ def pytest_configure(config: pytest.Config) -> None:
     json_output = config.getoption("--results-json")
     markdown_output = config.getoption("--results-md")
     if json_output or markdown_output:
-        test_mode = (
-            "real_api"
-            if config.getoption("--run-api", default=False)
-            else "offline"
-        )
+        test_mode = "real_api" if config.getoption("--run-api", default=False) else "offline"
         collector = ResultCollector(
             Path(json_output) if json_output else None,
             markdown_output=Path(markdown_output) if markdown_output else None,
@@ -147,11 +142,12 @@ class ResultCollector:
             },
         )
         entry["duration"] += report.duration
-        if report.when == "call" or report.failed or report.skipped:
-            if _OUTCOME_PRIORITY[report.outcome] >= _OUTCOME_PRIORITY[entry["outcome"]]:
-                entry["outcome"] = report.outcome
-                if report.longrepr and (report.failed or report.skipped):
-                    entry["message"] = str(report.longrepr)[:6000]
+        if (report.when == "call" or report.failed or report.skipped) and _OUTCOME_PRIORITY[
+            report.outcome
+        ] >= _OUTCOME_PRIORITY[entry["outcome"]]:
+            entry["outcome"] = report.outcome
+            if report.longrepr and (report.failed or report.skipped):
+                entry["message"] = str(report.longrepr)[:6000]
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         tests = list(self.tests.values())

@@ -85,6 +85,18 @@ http://127.0.0.1:8765
 python -m app.web
 ```
 
+### 可选：安装为命令
+
+也可以把项目安装到当前 Python 环境，使用 `latc` 和 `latc-doctor` 命令：
+
+```powershell
+python -m pip install .
+latc
+latc-doctor
+```
+
+安装包包含网页静态资源、默认配置和提示词数据。运行 `latc` 时优先读取当前目录的 `config.json`；没有时使用安装包内的默认配置。报告写入当前目录的 `reports/`。也可以通过 `LATC_CONFIG` 环境变量指定配置文件。
+
 ## 网页控制台怎么用
 
 | 测试范围 | 用途 | 是否需要 Ollama |
@@ -102,7 +114,7 @@ python -m app.web
 5. 在逐项结果中筛选通过、失败和跳过用例。
 6. 点击「查看完整报告」打开自包含 HTML 报告。
 
-同一时刻只能运行一组测试，避免多个模型请求互相干扰。
+同一时刻只能运行一组测试，避免多个模型请求互相干扰。运行中的测试可以点击「取消测试」终止本地 pytest 进程；取消的测试不会生成报告，也不会作为完成结果统计。
 
 ## 命令行用法
 
@@ -157,7 +169,7 @@ JSON 与 Markdown 报告由 `app.result_plugin` 生成，命令行需通过 `-p 
   "base_url": "http://127.0.0.1:11434",
   "model": "deepseek-r1:8b",
   "timeout_seconds": 180,
-  "test_cases_file": "data/test_cases.json"
+  "test_cases_file": "app/data/test_cases.json"
 }
 ```
 
@@ -165,7 +177,7 @@ JSON 与 Markdown 报告由 `app.result_plugin` 生成，命令行需通过 `-p 
 
 ## 批量提示词与回答规则
 
-测试场景位于 `data/test_cases.json`。每项包含唯一 `id`、非空 `prompt` 和至少一条规则：
+测试场景位于 `app/data/test_cases.json`。每项包含唯一 `id`、非空 `prompt` 和至少一条规则：
 
 | 规则 `type` | 字段 | 含义 |
 |---|---|---|
@@ -181,6 +193,9 @@ JSON 与 Markdown 报告由 `app.result_plugin` 生成，命令行需通过 `-p 
 ```text
 local-ai-test-center/
 ├─ app/
+│  ├─ static/              # HTML、CSS、JavaScript 控制台
+│  ├─ data/test_cases.json # 可复用提示词和规则
+│  ├─ config.json          # 安装包内置默认配置
 │  ├─ cases.py             # 批量提示词加载与校验
 │  ├─ client.py            # Ollama 请求、响应解析和日志
 │  ├─ config.py            # JSON 配置与校验
@@ -189,16 +204,16 @@ local-ai-test-center/
 │  ├─ result_plugin.py     # pytest JSON/Markdown 报告插件
 │  ├─ validation.py        # 模型回答规则
 │  └─ web.py               # 本地网页服务与测试进程管理
-├─ data/test_cases.json    # 可复用提示词和规则
 ├─ docs/
 │  ├─ images/              # README 项目截图
 │  └─ learning-map.html    # 交互式代码学习地图
 ├─ reports/                # 本地生成的报告，不提交运行产物
 ├─ tests/                  # 单元、故障模拟与真实 API 测试
-├─ web/                    # HTML、CSS、JavaScript 控制台
 ├─ config.json
+├─ pyproject.toml          # 打包、Ruff、mypy 与覆盖率配置
 ├─ pytest.ini
 ├─ requirements.txt
+├─ requirements-dev.txt    # Ruff、mypy、pytest-cov
 ├─ LICENSE                 # MIT 许可证
 ├─ CONTRIBUTING.md         # 贡献说明
 ├─ SECURITY.md             # 安全边界与报告方式
@@ -219,11 +234,22 @@ local-ai-test-center/
 8. 用 `subprocess` 参数数组安全启动测试，不拼接 shell 命令。
 9. 用 Python 标准库和原生 JavaScript 构建轻量本地测试控制台。
 
+## 持续集成
+
+GitHub Actions 在 push 和 pull request 时运行以下任务：
+
+- Python 3.10–3.14 的离线测试矩阵；
+- Ruff 静态检查、mypy 类型检查和 88% 覆盖率门禁；
+- Windows + Python 3.12 的离线测试。
+
+真实 Ollama API 测试不在 CI 中运行，避免依赖模型服务和硬件资源。
+
 ## 已完成的本地验证
 
 验证环境：Windows 11、Python 3.14.4、pytest 9.2.0。
 
-- 离线回归：**81 passed，9 skipped**；跳过项为未显式启用的真实 API 测试。
+- 离线回归：**112 passed，9 skipped**；跳过项为未显式启用的真实 API 测试。
+- 覆盖率：**90%**（`app` 包），CI 阈值为 88%。
 - 网页选择 `addition` 调用真实 `deepseek-r1:8b`：**3 passed，0 failed**。
 - 已验证模型、提示词和超时参数传递、实时状态轮询与 HTML 报告访问。
 - 已实际渲染检查桌面和窄屏控制台。

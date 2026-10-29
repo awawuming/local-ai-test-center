@@ -41,9 +41,7 @@ def assert_counts(payload: dict, *, total: int, passed: int, failed: int, skippe
         "failed": failed,
         "skipped": skipped,
     }
-    assert summary["duration"] == round(
-        sum(test["duration"] for test in payload["tests"]), 3
-    )
+    assert summary["duration"] == round(sum(test["duration"] for test in payload["tests"]), 3)
 
 
 def test_passing_test_is_counted_as_passed(pytester: pytest.Pytester):
@@ -235,7 +233,7 @@ def test_duration_accumulates_all_test_phases(tmp_path):
         )
         hook = collector.pytest_runtest_makereport(item, call=object())
         next(hook)
-        hook_result = SimpleNamespace(get_result=lambda: report)
+        hook_result = SimpleNamespace(get_result=lambda report=report: report)
         with pytest.raises(StopIteration):
             hook.send(hook_result)
 

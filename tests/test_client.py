@@ -40,7 +40,7 @@ def test_chat_uses_configured_model_url_timeout_and_prompt(settings):
 
 
 def test_client_disables_environment_proxy(settings):
-    client, session, _ = make_client(settings)
+    _client, session, _ = make_client(settings)
     assert session.trust_env is False
 
 
@@ -53,9 +53,7 @@ def test_client_rejects_blank_prompt_before_request(settings, prompt):
 
 
 def test_list_models_reads_names(settings):
-    client, _, _ = make_client(
-        settings, result={"models": [{"name": "deepseek-r1:8b"}]}
-    )
+    client, _, _ = make_client(settings, result={"models": [{"name": "deepseek-r1:8b"}]})
     assert client.list_models() == ["deepseek-r1:8b"]
 
 

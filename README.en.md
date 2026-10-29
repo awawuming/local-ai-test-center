@@ -85,6 +85,18 @@ Keep the terminal window open while using the console. Press `Ctrl+C` to stop th
 python -m app.web
 ```
 
+### Optional: install as commands
+
+The project can be installed into the current Python environment to provide the `latc` and `latc-doctor` commands:
+
+```powershell
+python -m pip install .
+latc
+latc-doctor
+```
+
+The installed package includes the web assets, default configuration, and prompt data. `latc` prefers a `config.json` in the current directory and otherwise uses the packaged default. Reports are written to `reports/` under the current directory. Set `LATC_CONFIG` to use a specific configuration file.
+
 ## Using the Web Console
 
 | Test scope | Purpose | Ollama required |
@@ -102,7 +114,7 @@ python -m app.web
 5. Filter passed, failed, and skipped tests in the results table.
 6. Open the self-contained HTML report from the execution panel.
 
-Only one test run is allowed at a time to prevent concurrent model requests from interfering with each other. The current interface labels are Simplified Chinese; this document explains the complete workflow in English.
+Only one test run is allowed at a time to prevent concurrent model requests from interfering with each other. While a run is active, click **取消测试** (Cancel Test) to terminate the local pytest process; a cancelled run does not produce a report and is not counted as a completed result. The current interface labels are Simplified Chinese; this document explains the complete workflow in English.
 
 ## Command-Line Usage
 
@@ -157,7 +169,7 @@ Edit `config.json` to change the service, model, timeout, or test-case file:
   "base_url": "http://127.0.0.1:11434",
   "model": "deepseek-r1:8b",
   "timeout_seconds": 180,
-  "test_cases_file": "data/test_cases.json"
+  "test_cases_file": "app/data/test_cases.json"
 }
 ```
 
@@ -165,7 +177,7 @@ Relative test-data paths are resolved from the configuration file's directory. T
 
 ## Prompt Scenarios and Answer Rules
 
-Prompt scenarios live in `data/test_cases.json`. Each item has a unique `id`, a non-empty `prompt`, and at least one rule:
+Prompt scenarios live in `app/data/test_cases.json`. Each item has a unique `id`, a non-empty `prompt`, and at least one rule:
 
 | Rule `type` | Additional field | Behavior |
 |---|---|---|
@@ -181,6 +193,9 @@ Model output is non-deterministic, so the project avoids exact matching for free
 ```text
 local-ai-test-center/
 ├─ app/
+│  ├─ static/              # HTML, CSS, and JavaScript console
+│  ├─ data/test_cases.json # Reusable prompts and rules
+│  ├─ config.json          # Packaged default configuration
 │  ├─ cases.py             # Prompt-case loading and validation
 │  ├─ client.py            # Ollama requests, response parsing, and logging
 │  ├─ config.py            # JSON configuration and validation
@@ -189,16 +204,16 @@ local-ai-test-center/
 │  ├─ result_plugin.py     # pytest JSON/Markdown report plugin
 │  ├─ validation.py        # Deterministic answer rules
 │  └─ web.py               # Local web server and test process manager
-├─ data/test_cases.json    # Reusable prompts and rules
 ├─ docs/
 │  ├─ images/              # README screenshots
 │  └─ learning-map.html    # Interactive code learning map
 ├─ reports/                # Generated locally; artifacts are gitignored
 ├─ tests/                  # Unit, fault-simulation, and real API tests
-├─ web/                    # HTML, CSS, and JavaScript console
 ├─ config.json
+├─ pyproject.toml          # Packaging, Ruff, mypy, and coverage configuration
 ├─ pytest.ini
 ├─ requirements.txt
+├─ requirements-dev.txt    # Ruff, mypy, and pytest-cov
 ├─ LICENSE                 # MIT license
 ├─ CONTRIBUTING.md         # Contribution guide
 ├─ SECURITY.md             # Security boundaries and reporting
@@ -219,11 +234,22 @@ local-ai-test-center/
 8. Start tests safely with `subprocess` argument arrays instead of shell command strings.
 9. Build a lightweight local test console with the Python standard library and vanilla JavaScript.
 
+## Continuous Integration
+
+GitHub Actions runs the following jobs on pushes and pull requests:
+
+- an offline test matrix across Python 3.10–3.14;
+- Ruff linting, mypy type checking, and an 88% coverage gate;
+- offline tests on Windows with Python 3.12.
+
+Real Ollama API tests are not run in CI, so no model service or GPU hardware is required.
+
 ## Verified Locally
 
 Verification environment: Windows 11, Python 3.14.4, and pytest 9.2.0.
 
-- Offline regression: **81 passed, 9 skipped**; skipped tests are real API tests that were not explicitly enabled.
+- Offline regression: **112 passed, 9 skipped**; skipped tests are real API tests that were not explicitly enabled.
+- Coverage: **90%** for the `app` package; the CI threshold is 88%.
 - A web-initiated `addition` scenario against the real `deepseek-r1:8b` model: **3 passed, 0 failed**.
 - Model, prompt, and timeout propagation, live status polling, and HTML report access were verified.
 - Desktop and narrow-screen layouts were rendered and inspected.

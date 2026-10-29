@@ -6,17 +6,20 @@ project, so the contribution process is intentionally lightweight.
 ## Setup
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
-The project requires Python 3.10 or newer.
+The project requires Python 3.10 or newer. `requirements-dev.txt` adds Ruff, mypy,
+and pytest-cov to the runtime dependencies.
 
 ## Before opening a pull request
 
-Run the offline suite:
+Run the same checks as CI:
 
 ```powershell
-python -m pytest
+python -m ruff check app tests
+python -m mypy
+python -m pytest --cov=app --cov-fail-under=88
 ```
 
 Real Ollama tests are opt-in and are not part of the CI suite:

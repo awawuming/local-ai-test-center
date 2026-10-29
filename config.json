@@ -2,5 +2,5 @@
   "base_url": "http://127.0.0.1:11434",
   "model": "deepseek-r1:8b",
   "timeout_seconds": 180,
-  "test_cases_file": "data/test_cases.json"
+  "test_cases_file": "app/data/test_cases.json"
 }

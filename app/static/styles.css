@@ -260,6 +260,9 @@ input[type="number"]::-webkit-inner-spin-button { appearance: none; }
 .status-idle { color: var(--muted); background: rgba(137, 135, 129, 0.06); }
 .status-running { border-color: rgba(114, 169, 239, 0.25); color: #a9cdf9; background: rgba(57, 135, 229, 0.09); }
 .status-running .status-symbol { animation: pulse 1.2s ease-in-out infinite; }
+.status-cancelling { border-color: rgba(210, 161, 69, 0.28); color: #dfb765; background: rgba(210, 161, 69, 0.08); }
+.status-cancelling .status-symbol { animation: pulse 1.2s ease-in-out infinite; }
+.status-cancelled { border-color: rgba(137, 135, 129, 0.2); color: var(--muted); background: rgba(137, 135, 129, 0.06); }
 .status-passed { border-color: rgba(12, 163, 12, 0.25); color: #73ce73; background: rgba(12, 163, 12, 0.08); }
 .status-failed { border-color: rgba(208, 59, 59, 0.28); color: #eb8888; background: rgba(208, 59, 59, 0.08); }
 .execution-meta { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 29px 0 18px; }
@@ -283,8 +286,12 @@ input[type="number"]::-webkit-inner-spin-button { appearance: none; }
 #terminal-output { flex: 1; height: 405px; margin: 0; padding: 18px; overflow: auto; color: #a6a4af; font-family: Consolas, "Cascadia Mono", monospace; font-size: 10px; line-height: 1.75; tab-size: 4; white-space: pre; scrollbar-width: thin; scrollbar-color: #39383f transparent; }
 .execution-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding-top: 14px; }
 .execution-footer p { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: 9px; }
+.execution-actions { display: flex; align-items: center; gap: 10px; }
+.cancel-button { padding: 5px 10px; font-size: 9px; }
 .hint-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
 .hint-dot.running { background: var(--accent-bright); box-shadow: 0 0 10px rgba(114, 169, 239, 0.4); }
+.hint-dot.cancelling { background: #d2a145; box-shadow: 0 0 10px rgba(210, 161, 69, 0.35); }
+.hint-dot.cancelled { background: var(--muted); }
 .hint-dot.passed { background: var(--good); }
 .hint-dot.failed { background: var(--critical); }
 .report-link { color: var(--accent-bright); font-size: 9px; white-space: nowrap; }

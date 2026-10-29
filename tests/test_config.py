@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.cases import load_test_cases
-from app.config import load_config
+from app.config import PACKAGE_ROOT, load_config
 from app.errors import ConfigError
 
 pytestmark = pytest.mark.unit
@@ -73,6 +73,12 @@ def test_default_prompt_cases_are_reusable():
     assert all(case.prompt and case.rules for case in cases)
 
 
+def test_packaged_default_config_resolves_prompt_cases():
+    settings = load_config(PACKAGE_ROOT / "config.json")
+    cases = load_test_cases(settings.test_cases_path)
+    assert [case.case_id for case in cases] == ["addition", "capital", "json_format"]
+
+
 @pytest.mark.parametrize(
     ("data", "message"),
     [
@@ -83,8 +89,16 @@ def test_default_prompt_cases_are_reusable():
         (
             {
                 "cases": [
-                    {"id": "a", "prompt": "p", "rules": [{"type": "contains_any", "values": ["p"]}]},
-                    {"id": "a", "prompt": "p", "rules": [{"type": "contains_any", "values": ["p"]}]},
+                    {
+                        "id": "a",
+                        "prompt": "p",
+                        "rules": [{"type": "contains_any", "values": ["p"]}],
+                    },
+                    {
+                        "id": "a",
+                        "prompt": "p",
+                        "rules": [{"type": "contains_any", "values": ["p"]}],
+                    },
                 ]
             },
             "id 重复",
