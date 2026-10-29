@@ -22,6 +22,10 @@ A runnable, reproducible learning project for testing local AI APIs. It goes bey
 - **Local-first design**: listens only on `127.0.0.1`, with no telemetry or prompt/result uploads.
 - **No frontend dependencies**: HTML, CSS, vanilla JavaScript, and a Python standard-library web server.
 
+## Code Learning Map
+
+[Open the interactive learning map](docs/learning-map.html) for a guided path through the architecture, execution flows, test landscape, module index, and suggested reading routes. The page is self-contained HTML and works offline.
+
 ## Technology Stack
 
 | Layer | Technology |
@@ -186,13 +190,18 @@ local-ai-test-center/
 │  ├─ validation.py        # Deterministic answer rules
 │  └─ web.py               # Local web server and test process manager
 ├─ data/test_cases.json    # Reusable prompts and rules
-├─ docs/images/            # README screenshots
+├─ docs/
+│  ├─ images/              # README screenshots
+│  └─ learning-map.html    # Interactive code learning map
 ├─ reports/                # Generated locally; artifacts are gitignored
 ├─ tests/                  # Unit, fault-simulation, and real API tests
 ├─ web/                    # HTML, CSS, and JavaScript console
 ├─ config.json
 ├─ pytest.ini
 ├─ requirements.txt
+├─ LICENSE                 # MIT license
+├─ CONTRIBUTING.md         # Contribution guide
+├─ SECURITY.md             # Security boundaries and reporting
 ├─ 启动测试中心.bat        # Windows one-click launcher
 ├─ README.md               # Simplified Chinese documentation
 └─ README.en.md            # English documentation
@@ -230,6 +239,10 @@ Verification environment: Windows 11, Python 3.14.4, and pytest 9.2.0.
 - **Meaning of results**: passing tests only demonstrate conformance to current assertions, not coverage of every model risk.
 - **Execution time**: real test duration depends on model loading, hardware, and response length.
 
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
+
 ## Open with GitHub Desktop
 
-Choose **File → Add local repository** and select this repository directory. After creating the initial commit, use **Publish repository** to publish it to your own GitHub account. Before publishing, review repository visibility and consider adding an open-source license.
+Choose **File → Add local repository** and select this repository directory. After creating the initial commit, use **Publish repository** to publish it to your own GitHub account. Before publishing, review repository visibility and keep the copyright notice in `LICENSE`.

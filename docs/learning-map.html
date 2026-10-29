@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Local AI Test Center 代码学习地图：架构、数据流、测试体系与学习路线">
+  <title>Local AI Test Center · 代码学习地图</title>
+  <style>
+    :root {
+      --bg: #081018;
+      --bg-deep: #050a10;
+      --panel: #101c27;
+      --panel-2: #142433;
+      --panel-3: #192c3d;
+      --line: #22384a;
+      --line-strong: #31516a;
+      --text: #e6edf3;
+      --muted: #91a7ba;
+      --faint: #60788d;
+      --green: #7ee787;
+      --cyan: #79c0ff;
+      --blue: #58a6ff;
+      --amber: #e3b341;
+      --red: #ff7b72;
+      --purple: #d2a8ff;
+      --radius: 16px;
+      --shadow: 0 18px 55px rgba(0, 0, 0, 0.28);
+      --font: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      background:
+        radial-gradient(900px 520px at 12% -8%, rgba(121, 192, 255, 0.14), transparent 60%),
+        radial-gradient(800px 520px at 92% 4%, rgba(126, 231, 135, 0.09), transparent 58%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+      min-height: 100vh;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    code, pre, .mono { font-family: var(--mono); }
+
+    code {
+      color: var(--cyan);
+      background: rgba(121, 192, 255, 0.08);
+      border: 1px solid rgba(121, 192, 255, 0.14);
+      border-radius: 6px;
+      padding: 0.08em 0.36em;
+      font-size: 0.9em;
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      color: #c9d8e5;
+      background: #08121b;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 28px 20px;
+      border-right: 1px solid rgba(34, 56, 74, 0.75);
+      background: rgba(8, 16, 24, 0.72);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      color: var(--green);
+      background: linear-gradient(145deg, rgba(126, 231, 135, 0.14), rgba(121, 192, 255, 0.06));
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .brand strong { display: block; font-size: 14px; letter-spacing: 0.12em; }
+    .brand small { display: block; color: var(--faint); font-size: 10px; letter-spacing: 0.2em; }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav a {
+      color: var(--muted);
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      transition: 0.18s ease;
+    }
+
+    .nav a:hover {
+      color: var(--text);
+      background: rgba(121, 192, 255, 0.06);
+      text-decoration: none;
+    }
+
+    .nav a.active {
+      color: var(--text);
+      background: rgba(121, 192, 255, 0.1);
+      border-color: rgba(121, 192, 255, 0.18);
+    }
+
+    .sidebar-note {
+      margin-top: auto;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      background: rgba(16, 28, 39, 0.65);
+      font-size: 12px;
+    }
+
+    .sidebar-note strong { color: var(--green); display: block; margin-bottom: 4px; }
+
+    main {
+      min-width: 0;
+      padding: 44px clamp(20px, 4vw, 58px) 72px;
+    }
+
+    section {
+      scroll-margin-top: 24px;
+      margin-top: 62px;
+    }
+
+    section:first-of-type { margin-top: 0; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 5vw, 54px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background:
+        linear-gradient(135deg, rgba(121, 192, 255, 0.12), transparent 44%),
+        linear-gradient(315deg, rgba(126, 231, 135, 0.08), transparent 42%),
+        rgba(16, 28, 39, 0.86);
+      box-shadow: var(--shadow);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -120px;
+      top: -160px;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      border: 1px solid rgba(121, 192, 255, 0.16);
+      box-shadow: 0 0 0 34px rgba(121, 192, 255, 0.025), 0 0 0 70px rgba(121, 192, 255, 0.018);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 780px;
+      font-size: clamp(34px, 5vw, 58px);
+      line-height: 1.13;
+      letter-spacing: -0.035em;
+    }
+
+    h1 span {
+      color: var(--cyan);
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lead {
+      max-width: 760px;
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 24px;
+    }
+
+    .badge {
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(8, 16, 24, 0.52);
+      font-size: 11.5px;
+    }
+
+    .badge strong { color: var(--text); }
+
+    .hero-note {
+      margin: 18px 0 0;
+      color: var(--faint);
+      font-size: 12px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .stat {
+      padding: 17px 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(16, 28, 39, 0.7);
+    }
+
+    .stat .value {
+      display: block;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 25px;
+      line-height: 1.2;
+    }
+
+    .stat .label {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .stat.green .value { color: var(--green); }
+    .stat.cyan .value { color: var(--cyan); }
+    .stat.amber .value { color: var(--amber); }
+    .stat.purple .value { color: var(--purple); }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    .section-head .index {
+      display: block;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      margin-bottom: 4px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 30px);
+      letter-spacing: -0.025em;
+    }
+
+    .section-head p {
+      max-width: 620px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(16, 28, 39, 0.72);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
+    }
+
+    .panel-pad { padding: clamp(18px, 3vw, 28px); }
+
+    .arch {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .arch-row {
+      display: grid;
+      grid-template-columns: 86px minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .layer-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 6px;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-align: center;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+    }
+
+    .arch-track {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 9px;
+    }
+
+    .arch-node {
+      position: relative;
+      min-height: 88px;
+      padding: 12px 13px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(20, 36, 51, 0.92), rgba(14, 25, 35, 0.92));
+      text-align: left;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+
+    .arch-node:hover {
+      transform: translateY(-2px);
+      border-color: var(--line-strong);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    .arch-node.is-active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px rgba(121, 192, 255, 0.18), 0 12px 30px rgba(0, 0, 0, 0.22);
+    }
+
+    .arch-node .node-title {
+      display: block;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .arch-node .node-sub {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .arch-node .node-tag {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--faint);
+      background: rgba(121, 192, 255, 0.06);
+      font-family: var(--mono);
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+    }
+
+    .arch-node.entry { border-left: 3px solid var(--cyan); }
+    .arch-node.core { border-left: 3px solid var(--green); }
+    .arch-node.test { border-left: 3px solid var(--amber); }
+    .arch-node.data { border-left: 3px solid var(--purple); }
+    .arch-node.output { border-left: 3px solid var(--red); }
+
+    .arch-arrow {
+      color: var(--faint);
+      font-size: 16px;
+      line-height: 1;
+      text-align: center;
+      margin-left: 86px;
+    }
+
+    .node-detail {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(8, 18, 27, 0.72);
+    }
+
+    .node-detail-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px 12px;
+    }
+
+    .node-detail-head strong { font-size: 15px; }
+    .node-detail-head code { font-size: 11px; }
+    .node-detail p { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+    .node-detail ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+    .node-detail li { margin: 3px 0; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .tab {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--muted);
+      background: rgba(16, 28, 39, 0.72);
+      cursor: pointer;
+      font-size: 12px;
+      transition: 0.18s ease;
+    }
+
+    .tab:hover { color: var(--text); border-color: var(--line-strong); }
+    .tab.is-active {
+      color: var(--text);
+      border-color: rgba(121, 192, 255, 0.46);
+      background: rgba(121, 192, 255, 0.12);
+    }
+
+    .flow-panel[hidden] { display: none; }
+
+    .flow-board {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(16, 28, 39, 0.6);
+    }
+
+    .flow-steps {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .flow-step {
+      position: relative;
+      min-height: 156px;
+      padding: 13px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(20, 36, 51, 0.68);
+    }
+
+    .flow-step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      right: -9px;
+      top: 50%;
+      z-index: 2;
+      color: var(--faint);
+      font-size: 14px;
+      transform: translateY(-50%);
+    }
+
+    .step-no {
+      display: inline-grid;
+      place-items: center;
+      width: 23px;
+      height: 23px;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .flow-step h3 { margin: 9px 0 4px; font-size: 12.5px; line-height: 1.35; }
+    .flow-step p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+    .flow-step code { display: inline-block; margin-top: 7px; font-size: 10px; }
+
+    .flow-note {
+      margin: 13px 0 0;
+      padding: 10px 12px;
+      border-left: 2px solid var(--amber);
+      border-radius: 0 8px 8px 0;
+      color: var(--muted);
+      background: rgba(227, 179, 65, 0.06);
+      font-size: 12px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 14px;
+    }
+
+    .test-summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(20, 36, 51, 0.6);
+    }
+
+    .metric .num {
+      display: block;
+      font-family: var(--mono);
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .metric .cap { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .metric.green .num { color: var(--green); }
+    .metric.cyan .num { color: var(--cyan); }
+    .metric.amber .num { color: var(--amber); }
+
+    .bar-chart { display: flex; flex-direction: column; gap: 9px; }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 146px minmax(0, 1fr) 34px;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+    }
+
+    .bar-label { color: var(--muted); }
+    .bar-count { color: var(--faint); text-align: right; font-family: var(--mono); font-size: 10.5px; }
+
+    .bar-track {
+      height: 22px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(8, 16, 24, 0.8);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      background: linear-gradient(90deg, rgba(121, 192, 255, 0.5), var(--cyan));
+    }
+
+    .bar-fill.green { background: linear-gradient(90deg, rgba(126, 231, 135, 0.42), var(--green)); }
+    .bar-fill.amber { background: linear-gradient(90deg, rgba(227, 179, 65, 0.4), var(--amber)); }
+    .bar-fill.purple { background: linear-gradient(90deg, rgba(210, 168, 255, 0.4), var(--purple)); }
+    .bar-fill.red { background: linear-gradient(90deg, rgba(255, 123, 114, 0.4), var(--red)); }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .timeline-step {
+      padding: 11px 10px;
+      border: 1px solid var(--line);
+      border-top: 2px solid var(--cyan);
+      border-radius: 0 0 9px 9px;
+      background: rgba(20, 36, 51, 0.52);
+    }
+
+    .timeline-step strong { display: block; font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+    .timeline-step span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+    .report-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1.55fr);
+      align-items: center;
+      gap: 8px;
+    }
+
+    .report-node {
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(20, 36, 51, 0.65);
+    }
+
+    .report-node strong { display: block; font-size: 13px; }
+    .report-node p { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; }
+    .report-arrow { text-align: center; color: var(--faint); font-size: 20px; }
+
+    .report-outputs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .output {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(8, 16, 24, 0.66);
+    }
+
+    .output strong { display: block; color: var(--green); font-family: var(--mono); font-size: 11px; }
+    .output span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+    .field-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .field {
+      padding: 4px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(8, 16, 24, 0.52);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .filter {
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      font-size: 11.5px;
+    }
+
+    .filter:hover { color: var(--text); border-color: var(--line-strong); }
+    .filter.is-active { color: var(--text); border-color: rgba(126, 231, 135, 0.46); background: rgba(126, 231, 135, 0.08); }
+
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+
+    .module-card {
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: linear-gradient(150deg, rgba(20, 36, 51, 0.72), rgba(13, 23, 33, 0.72));
+    }
+
+    .module-card[hidden] { display: none; }
+
+    .module-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .module-top code { font-size: 11px; }
+    .module-lines { color: var(--faint); font-family: var(--mono); font-size: 10px; white-space: nowrap; }
+    .module-card h3 { margin: 9px 0 4px; font-size: 13px; }
+    .module-card p { margin: 0; color: var(--muted); font-size: 11.5px; }
+    .module-card .look {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--line);
+      color: var(--faint);
+      font-size: 10.5px;
+    }
+
+    .module-card .look strong { color: var(--amber); font-weight: 600; }
+
+    .route-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .route {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(16, 28, 39, 0.7);
+    }
+
+    .route .time {
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+
+    .route h3 { margin: 7px 0 8px; font-size: 14px; }
+    .route ol { margin: 0; padding-left: 17px; color: var(--muted); font-size: 12px; }
+    .route li { margin: 4px 0; }
+
+    .checklist {
+      display: grid;
+      gap: 8px;
+    }
+
+    .check {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(20, 36, 51, 0.46);
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .check:hover { border-color: var(--line-strong); }
+    .check input { margin: 3px 0 0; accent-color: var(--green); }
+    .check.done { color: var(--text); border-color: rgba(126, 231, 135, 0.3); background: rgba(126, 231, 135, 0.05); }
+    .check.done span { text-decoration: line-through; text-decoration-color: rgba(126, 231, 135, 0.4); }
+
+    .progress-wrap {
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(8, 16, 24, 0.52);
+    }
+
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 11.5px;
+      margin-bottom: 7px;
+    }
+
+    .progress-track {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(34, 56, 74, 0.8);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.25s ease;
+    }
+
+    details {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(20, 36, 51, 0.48);
+      padding: 11px 13px;
+    }
+
+    details + details { margin-top: 7px; }
+    summary { cursor: pointer; color: var(--text); font-size: 12.5px; }
+    details p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+
+    .command-block {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .command {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(8, 16, 24, 0.7);
+    }
+
+    .command span { display: block; margin-bottom: 5px; color: var(--faint); font-size: 10.5px; }
+    .command code { display: block; padding: 0; border: 0; background: transparent; font-size: 10.5px; white-space: pre-wrap; word-break: break-word; }
+
+    .footer {
+      margin-top: 56px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    .top-link {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      color: var(--muted);
+      background: rgba(8, 16, 24, 0.82);
+      backdrop-filter: blur(10px);
+      font-size: 17px;
+    }
+
+    .top-link:hover { color: var(--text); text-decoration: none; }
+
+    @media (max-width: 1080px) {
+      .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .flow-step:nth-child(3)::after { content: "↓"; right: 16px; top: auto; bottom: -11px; transform: none; }
+      .flow-step:nth-child(6)::after { display: none; }
+    }
+
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        padding: 18px 20px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .nav { flex-direction: row; flex-wrap: wrap; }
+      .nav a { padding: 6px 9px; font-size: 12px; }
+      .sidebar-note { display: none; }
+      main { padding-top: 26px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 7px; }
+      .section-head p { text-align: left; }
+      .two-col { grid-template-columns: 1fr; }
+      .route-grid { grid-template-columns: 1fr; }
+      .report-flow { grid-template-columns: 1fr; }
+      .report-arrow { transform: rotate(90deg); }
+    }
+
+    @media (max-width: 660px) {
+      .arch-row { grid-template-columns: 1fr; }
+      .layer-label { writing-mode: horizontal-tb; padding: 5px 8px; justify-content: flex-start; }
+      .arch-arrow { margin-left: 0; }
+      .flow-steps { grid-template-columns: 1fr; }
+      .flow-step { min-height: 0; }
+      .flow-step:not(:last-child)::after { content: "↓"; right: 16px; top: auto; bottom: -11px; transform: none; }
+      .flow-step:nth-child(n)::after { display: block; }
+      .flow-step:last-child::after { display: none; }
+      .test-summary { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 120px minmax(0, 1fr) 30px; }
+      .timeline { grid-template-columns: 1fr; }
+      .command-block { grid-template-columns: 1fr; }
+      .report-outputs { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#top" aria-label="返回顶部">
+        <span class="brand-mark" aria-hidden="true">⌁</span>
+        <span>
+          <strong>LEARNING MAP</strong>
+          <small>LOCAL AI TEST CENTER</small>
+        </span>
+      </a>
+
+      <nav class="nav" aria-label="学习地图导航">
+        <a href="#overview">01 · 全局架构</a>
+        <a href="#flows">02 · 三条执行链路</a>
+        <a href="#tests">03 · 测试体系</a>
+        <a href="#reports">04 · 报告管线</a>
+        <a href="#modules">05 · 模块索引</a>
+        <a href="#learning">06 · 学习路线</a>
+        <a href="#check">07 · 自检清单</a>
+      </nav>
+
+      <div class="sidebar-note">
+        <strong>本页是静态文件</strong>
+        不依赖网络、CDN 或构建工具。直接用浏览器打开即可，进度会保存在本机。
+      </div>
+    </aside>
+
+    <main id="top">
+      <header class="hero">
+        <p class="eyebrow">CODE LEARNING MAP · 2026-10-29</p>
+        <h1>沿着一条请求，<br><span>读懂整个项目。</span></h1>
+        <p class="lead">
+          这不是按文件顺序读代码的清单，而是一张可以点击、切换和自检的项目地图。
+          从浏览器点击“开始测试”开始，依次穿过 Web 编排、pytest、Ollama 客户端和报告插件。
+        </p>
+        <div class="hero-badges">
+          <span class="badge">Python <strong>3.10–3.14</strong></span>
+          <span class="badge">app <strong>9 个模块</strong></span>
+          <span class="badge">离线 <strong>81 passed</strong></span>
+          <span class="badge">真实 API <strong>9 skipped</strong></span>
+          <span class="badge">报告 <strong>HTML / JSON / Markdown</strong></span>
+        </div>
+        <p class="hero-note">建议先看“全局架构”，再选一条链路跟到底。不要一开始就从第一个文件读到最后一个文件。</p>
+      </header>
+
+      <div class="stats" aria-label="项目关键指标">
+        <div class="stat cyan"><span class="value">~2.8k</span><span class="label">app + tests + web 行数</span></div>
+        <div class="stat green"><span class="value">90</span><span class="label">pytest 收集用例总数</span></div>
+        <div class="stat amber"><span class="value">81 / 9</span><span class="label">离线通过 / 真实 API 跳过</span></div>
+        <div class="stat purple"><span class="value">5</span><span class="label">CI Python 版本矩阵</span></div>
+      </div>
+
+      <section id="overview">
+        <div class="section-head">
+          <div>
+            <span class="index">01 / ARCHITECTURE</span>
+            <h2>全局架构：五层，而不是一堆文件</h2>
+          </div>
+          <p>点击架构中的任意模块，右侧详情会解释职责、关键文件和阅读切入点。</p>
+        </div>
+
+        <div class="panel panel-pad">
+          <div class="arch" aria-label="项目分层架构">
+            <div class="arch-row">
+              <div class="layer-label">入口层</div>
+              <div class="arch-track">
+                <button class="arch-node entry" data-node="web">
+                  <span class="node-title">Web 控制台</span>
+                  <span class="node-sub">浏览器选项 → 本地 HTTP → pytest 子进程</span>
+                  <span class="node-tag">app/web.py · web/*</span>
+                </button>
+                <button class="arch-node entry" data-node="doctor">
+                  <span class="node-title">环境检查 CLI</span>
+                  <span class="node-sub">配置、Ollama 连接、模型是否安装</span>
+                  <span class="node-tag">app/doctor.py</span>
+                </button>
+                <button class="arch-node entry" data-node="pytest">
+                  <span class="node-title">pytest 命令行</span>
+                  <span class="node-sub">离线测试、真实 API 测试、标记筛选</span>
+                  <span class="node-tag">tests/*</span>
+                </button>
+              </div>
+            </div>
+            <div class="arch-arrow" aria-hidden="true">↓</div>
+
+            <div class="arch-row">
+              <div class="layer-label">编排与观测</div>
+              <div class="arch-track">
+                <button class="arch-node core" data-node="runmanager">
+                  <span class="node-title">RunManager</span>
+                  <span class="node-sub">单任务锁、启动子进程、轮询状态</span>
+                  <span class="node-tag">app/web.py</span>
+                </button>
+                <button class="arch-node test" data-node="conftest">
+                  <span class="node-title">pytest fixtures</span>
+                  <span class="node-sub">真实 API opt-in、用例筛选、响应缓存</span>
+                  <span class="node-tag">tests/conftest.py</span>
+                </button>
+                <button class="arch-node test" data-node="plugin">
+                  <span class="node-title">结果插件</span>
+                  <span class="node-sub">收集阶段结果，生成 JSON / Markdown</span>
+                  <span class="node-tag">app/result_plugin.py</span>
+                </button>
+              </div>
+            </div>
+            <div class="arch-arrow" aria-hidden="true">↓</div>
+
+            <div class="arch-row">
+              <div class="layer-label">核心能力</div>
+              <div class="arch-track">
+                <button class="arch-node core" data-node="client">
+                  <span class="node-title">OllamaClient</span>
+                  <span class="node-sub">HTTP 请求、超时、代理绕过、响应校验</span>
+                  <span class="node-tag">app/client.py</span>
+                </button>
+                <button class="arch-node core" data-node="cases">
+                  <span class="node-title">用例加载</span>
+                  <span class="node-sub">提示词、规则、ID 唯一性校验</span>
+                  <span class="node-tag">app/cases.py</span>
+                </button>
+                <button class="arch-node core" data-node="validation">
+                  <span class="node-title">回答校验</span>
+                  <span class="node-sub">关键词、正则、JSON 对象规则</span>
+                  <span class="node-tag">app/validation.py</span>
+                </button>
+              </div>
+            </div>
+            <div class="arch-arrow" aria-hidden="true">↓</div>
+
+            <div class="arch-row">
+              <div class="layer-label">基础设施</div>
+              <div class="arch-track">
+                <button class="arch-node data" data-node="config">
+                  <span class="node-title">配置与错误</span>
+                  <span class="node-sub">JSON 配置校验、异常类型分层</span>
+                  <span class="node-tag">app/config.py · app/errors.py</span>
+                </button>
+                <button class="arch-node data" data-node="data">
+                  <span class="node-title">测试数据</span>
+                  <span class="node-sub">3 组提示词，每组包含确定性规则</span>
+                  <span class="node-tag">data/test_cases.json</span>
+                </button>
+                <button class="arch-node output" data-node="reports">
+                  <span class="node-title">报告产物</span>
+                  <span class="node-sub">HTML、JSON、Markdown 三种格式</span>
+                  <span class="node-tag">reports/*</span>
+                </button>
+              </div>
+            </div>
+            <div class="arch-arrow" aria-hidden="true">↓</div>
+
+            <div class="arch-row">
+              <div class="layer-label">外部依赖</div>
+              <div class="arch-track">
+                <button class="arch-node output" data-node="ollama">
+                  <span class="node-title">Ollama 本地服务</span>
+                  <span class="node-sub">/api/chat 与 /api/tags，仅真实测试需要</span>
+                  <span class="node-tag">127.0.0.1:11434</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="node-detail" id="node-detail" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="flows">
+        <div class="section-head">
+          <div>
+            <span class="index">02 / EXECUTION FLOWS</span>
+            <h2>三条执行链路：从入口追到结果</h2>
+          </div>
+          <p>先选一条链路，只跟踪这一条路上的函数和数据。切换标签不会离开当前页面。</p>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="执行链路">
+          <button class="tab is-active" data-flow-tab="web" role="tab" aria-selected="true">Web 离线运行</button>
+          <button class="tab" data-flow-tab="api" role="tab" aria-selected="false">真实 API 测试</button>
+          <button class="tab" data-flow-tab="plugin" role="tab" aria-selected="false">pytest 报告插件</button>
+        </div>
+
+        <div class="flow-panel" data-flow-panel="web" role="tabpanel">
+          <div class="flow-board">
+            <div class="flow-steps">
+              <div class="flow-step">
+                <span class="step-no">01</span>
+                <h3>浏览器提交运行</h3>
+                <p>前端 POST <code>/api/run</code>，只传 suite 和真实测试所需参数。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">02</span>
+                <h3>校验并构造 argv</h3>
+                <p><code>build_pytest_command</code> 校验范围、模型、超时和用例 ID，然后生成参数数组。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">03</span>
+                <h3>获取单任务锁</h3>
+                <p><code>RunManager.start</code> 在锁内检查是否已有运行，避免并发请求互相覆盖报告。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">04</span>
+                <h3>启动 pytest 子进程</h3>
+                <p><code>subprocess.Popen</code> 使用参数数组和固定工作目录，不经过 shell 拼接。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">05</span>
+                <h3>测试与报告写入</h3>
+                <p>pytest 运行用例；结果插件在 sessionfinish 写 JSON / Markdown，pytest-html 写 HTML。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">06</span>
+                <h3>轮询并展示</h3>
+                <p>前端轮询 <code>/api/status</code>，读取 summary 和 tests，报告入口指向 <code>/report</code>。</p>
+              </div>
+            </div>
+            <p class="flow-note">关键安全点：命令行使用列表参数而不是 shell 字符串；Web 只监听 127.0.0.1；静态文件采用固定白名单。</p>
+          </div>
+        </div>
+
+        <div class="flow-panel" data-flow-panel="api" role="tabpanel" hidden>
+          <div class="flow-board">
+            <div class="flow-steps">
+              <div class="flow-step">
+                <span class="step-no">01</span>
+                <h3>加载提示词用例</h3>
+                <p><code>conftest.py</code> 从 <code>data/test_cases.json</code> 参数化 <code>api_case</code>。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">02</span>
+                <h3>检查 opt-in</h3>
+                <p>没有 <code>--run-api</code> 时，所有 api marker 用例被打上 skip，不会连接模型。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">03</span>
+                <h3>复用一次请求</h3>
+                <p><code>api_response</code> fixture 按 case_id 缓存响应，三项检查共享一次模型调用。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">04</span>
+                <h3>发送 chat 请求</h3>
+                <p><code>send_prompt</code> 使用配置模型、<code>stream: false</code>，JSON 用例附加 <code>format: "json"</code>。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">05</span>
+                <h3>分层断言</h3>
+                <p>状态码 → 响应契约 → 回答质量，三段失败原因可以区分。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">06</span>
+                <h3>报告归档</h3>
+                <p>结果插件统一收集通过、跳过、失败，并写入报告产物。</p>
+              </div>
+            </div>
+            <p class="flow-note">真实 API 测试是非确定性的，因此不在普通 CI 中执行；README 也明确说明它只验证当前断言，不是模型 benchmark。</p>
+          </div>
+        </div>
+
+        <div class="flow-panel" data-flow-panel="plugin" role="tabpanel" hidden>
+          <div class="flow-board">
+            <div class="flow-steps">
+              <div class="flow-step">
+                <span class="step-no">01</span>
+                <h3>注册参数</h3>
+                <p><code>pytest_addoption</code> 添加 <code>--results-json</code> 和 <code>--results-md</code>。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">02</span>
+                <h3>创建收集器</h3>
+                <p><code>pytest_configure</code> 根据是否 <code>--run-api</code> 记录测试模式，并注册插件实例。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">03</span>
+                <h3>收集阶段结果</h3>
+                <p><code>pytest_runtest_makereport</code> 汇总 setup / call / teardown 的耗时和结果。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">04</span>
+                <h3>应用优先级</h3>
+                <p>同一用例的最终结果按 failed &gt; skipped &gt; passed 处理，teardown 失败不会被 call 通过掩盖。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">05</span>
+                <h3>构建共享 payload</h3>
+                <p><code>build_report</code> 生成一份同时供 JSON 和 Markdown 使用的数据。</p>
+              </div>
+              <div class="flow-step">
+                <span class="step-no">06</span>
+                <h3>原子写入</h3>
+                <p>先写临时文件再 <code>replace</code>，避免留下半个报告；JSON 使用 UTF-8 且不转义中文。</p>
+              </div>
+            </div>
+            <p class="flow-note">这是项目里最值得单独学习的部分：pytest 插件不仅能生成报告，还能被 pytester 嵌套运行，从而完全离线测试。</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tests">
+        <div class="section-head">
+          <div>
+            <span class="index">03 / TEST LANDSCAPE</span>
+            <h2>测试体系：离线 81 项，真实 API 9 项</h2>
+          </div>
+          <p>“测试多”不等于“测试好”。看它如何把确定性测试和非确定性集成测试分开。</p>
+        </div>
+
+        <div class="test-summary">
+          <div class="metric green"><span class="num">81</span><span class="cap">默认离线执行并通过</span></div>
+          <div class="metric amber"><span class="num">9</span><span class="cap">真实 API 用例默认跳过</span></div>
+          <div class="metric cyan"><span class="num">3 × 3</span><span class="cap">3 组提示词 × 3 项分层检查</span></div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel panel-pad">
+            <h3 style="margin:0 0 12px;font-size:14px;">离线测试构成（共 81 项）</h3>
+            <div class="bar-chart" aria-label="离线测试构成柱状图">
+              <div class="bar-row">
+                <span class="bar-label">客户端与响应</span>
+                <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+                <span class="bar-count">20</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">配置与用例</span>
+                <div class="bar-track"><div class="bar-fill green" style="width:85%"></div></div>
+                <span class="bar-count">17</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">回答规则</span>
+                <div class="bar-track"><div class="bar-fill purple" style="width:80%"></div></div>
+                <span class="bar-count">16</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">结果报告插件</span>
+                <div class="bar-track"><div class="bar-fill amber" style="width:65%"></div></div>
+                <span class="bar-count">13</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">Web 命令</span>
+                <div class="bar-track"><div class="bar-fill" style="width:60%"></div></div>
+                <span class="bar-count">12</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">故障模拟</span>
+                <div class="bar-track"><div class="bar-fill red" style="width:15%"></div></div>
+                <span class="bar-count">3</span>
+              </div>
+            </div>
+            <p style="margin:13px 0 0;color:var(--faint);font-size:11px;">构成按测试文件和参数化数量统计，用于理解比例，不是覆盖率。</p>
+          </div>
+
+          <div class="panel panel-pad">
+            <h3 style="margin:0 0 12px;font-size:14px;">一个真实用例的三层断言</h3>
+            <div class="checklist">
+              <div class="check"><span style="color:var(--cyan);font-family:var(--mono);">01</span><span><strong>状态码</strong><br><span style="font-size:11.5px;">HTTP 200，确认服务可达。</span></span></div>
+              <div class="check"><span style="color:var(--green);font-family:var(--mono);">02</span><span><strong>响应契约</strong><br><span style="font-size:11.5px;">合法 JSON、message 对象、content 非空字符串。</span></span></div>
+              <div class="check"><span style="color:var(--amber);font-family:var(--mono);">03</span><span><strong>回答质量</strong><br><span style="font-size:11.5px;">关键词、正则或 JSON 字段符合当前规则。</span></span></div>
+            </div>
+            <p style="margin:13px 0 0;color:var(--faint);font-size:11px;">把传输、结构和内容分开断言，失败时更容易定位到底是哪一层出问题。</p>
+          </div>
+        </div>
+
+        <div class="panel panel-pad" style="margin-top:12px;">
+          <h3 style="margin:0 0 8px;font-size:14px;">pytest 生命周期与结果插件</h3>
+          <div class="timeline">
+            <div class="timeline-step"><strong>configure</strong><span>注册收集器，决定 offline / real_api</span></div>
+            <div class="timeline-step"><strong>setup</strong><span>fixture 准备；跳过或失败也会记录</span></div>
+            <div class="timeline-step"><strong>call</strong><span>测试主体执行</span></div>
+            <div class="timeline-step"><strong>teardown</strong><span>清理；失败可覆盖 call 的成功</span></div>
+            <div class="timeline-step"><strong>sessionfinish</strong><span>汇总 payload，写 JSON / Markdown</span></div>
+          </div>
+          <p style="margin:12px 0 0;color:var(--muted);font-size:12px;">
+            阅读 <code>app/result_plugin.py</code> 时，重点看 <code>_OUTCOME_PRIORITY</code> 和 <code>pytest_runtest_makereport</code>：
+            它解释了为什么一个 call 通过、teardown 失败时，最终不能算 passed。
+          </p>
+        </div>
+      </section>
+
+      <section id="reports">
+        <div class="section-head">
+          <div>
+            <span class="index">04 / REPORT PIPELINE</span>
+            <h2>报告管线：一份数据，多种产物</h2>
+          </div>
+          <p>JSON 和 Markdown 共用同一个 payload，pytest-html 由现成插件负责。</p>
+        </div>
+
+        <div class="panel panel-pad">
+          <div class="report-flow" aria-label="报告数据流">
+            <div class="report-node">
+              <strong>ResultCollector</strong>
+              <p>收集每个 nodeid 的 outcome、duration 和失败消息，按阶段合并。</p>
+            </div>
+            <div class="report-arrow" aria-hidden="true">→</div>
+            <div class="report-node">
+              <strong>build_report()</strong>
+              <p>生成共享 payload：run_id、开始/完成时间、Python/pytest 版本、测试模式、summary、tests。</p>
+              <div class="report-outputs" style="margin-top:11px;">
+                <div class="output"><strong>JSON</strong><span>逐项结果，供 Web 读取</span></div>
+                <div class="output"><strong>Markdown</strong><span>摘要 + 失败用例</span></div>
+                <div class="output"><strong>HTML</strong><span>pytest-html 独立生成</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-list" aria-label="报告字段">
+            <span class="field">run_id</span>
+            <span class="field">started_at</span>
+            <span class="field">finished_at</span>
+            <span class="field">exit_status</span>
+            <span class="field">python_version</span>
+            <span class="field">pytest_version</span>
+            <span class="field">test_mode</span>
+            <span class="field">summary.total</span>
+            <span class="field">summary.passed</span>
+            <span class="field">summary.failed</span>
+            <span class="field">summary.skipped</span>
+            <span class="field">tests[].message</span>
+          </div>
+
+          <div class="command-block" style="margin-top:16px;">
+            <div class="command">
+              <span>命令行离线报告</span>
+              <code>python -m pytest -p app.result_plugin --results-json=reports/test-results.json --results-md=reports/test-results.md</code>
+            </div>
+            <div class="command">
+              <span>Web 自动产物</span>
+              <code>reports/web-report.html
+reports/web-results.json
+reports/web-results.md</code>
+            </div>
+          </div>
+
+          <p class="flow-note">报告插件不访问 Ollama，只读取 pytest 元数据，所以报告逻辑可以用 pytester 完全离线验证。测试模式也只在能确定时记录：offline 或 real_api，不推测模型名。</p>
+        </div>
+      </section>
+
+      <section id="modules">
+        <div class="section-head">
+          <div>
+            <span class="index">05 / MODULE INDEX</span>
+            <h2>模块索引：按职责读，不按文件名读</h2>
+          </div>
+          <p>用筛选器切换模块类型。每个卡片都给出“先看哪里”，避免从第一行扫到最后一行。</p>
+        </div>
+
+        <div class="filter-row" role="group" aria-label="模块筛选">
+          <button class="filter is-active" data-filter="all">全部</button>
+          <button class="filter" data-filter="entry">入口</button>
+          <button class="filter" data-filter="core">核心</button>
+          <button class="filter" data-filter="test">测试</button>
+          <button class="filter" data-filter="report">报告</button>
+          <button class="filter" data-filter="web">Web</button>
+        </div>
+
+        <div class="module-grid">
+          <article class="module-card" data-layer="entry">
+            <div class="module-top"><code>app/doctor.py</code><span class="module-lines">44 行</span></div>
+            <h3>环境检查 CLI</h3>
+            <p>读取配置、加载用例、连接 Ollama、检查模型是否已安装。</p>
+            <div class="look"><strong>先看：</strong><code>main()</code> 的错误分支和退出码。</div>
+          </article>
+
+          <article class="module-card" data-layer="core">
+            <div class="module-top"><code>app/config.py</code><span class="module-lines">96 行</span></div>
+            <h3>配置与路径</h3>
+            <p>把 JSON 配置变成不可变 <code>Settings</code>，并尽早拒绝非法值。</p>
+            <div class="look"><strong>先看：</strong><code>load_config()</code> 中的每一项校验。</div>
+          </article>
+
+          <article class="module-card" data-layer="core">
+            <div class="module-top"><code>app/cases.py</code><span class="module-lines">58 行</span></div>
+            <h3>提示词用例加载</h3>
+            <p>校验 cases 数组、ID 唯一性、提示词非空和规则合法性。</p>
+            <div class="look"><strong>先看：</strong><code>load_test_cases()</code> 如何把数据错误挡在模型调用之前。</div>
+          </article>
+
+          <article class="module-card" data-layer="core">
+            <div class="module-top"><code>app/validation.py</code><span class="module-lines">81 行</span></div>
+            <h3>确定性回答规则</h3>
+            <p>实现关键词、正则和 JSON 对象规则，返回可读的失败原因。</p>
+            <div class="look"><strong>先看：</strong><code>validate_rule()</code> 与 <code>_check_rule()</code> 的分工。</div>
+          </article>
+
+          <article class="module-card" data-layer="core">
+            <div class="module-top"><code>app/client.py</code><span class="module-lines">148 行</span></div>
+            <h3>Ollama 客户端</h3>
+            <p>请求、超时、代理绕过、状态码、JSON 解析和字段校验。</p>
+            <div class="look"><strong>先看：</strong><code>check_response()</code>、<code>extract_answer()</code>、<code>send_prompt()</code>。</div>
+          </article>
+
+          <article class="module-card" data-layer="core">
+            <div class="module-top"><code>app/errors.py</code><span class="module-lines">29 行</span></div>
+            <h3>异常层次</h3>
+            <p>把连接、超时、HTTP、响应和配置错误分成可区分的类型。</p>
+            <div class="look"><strong>先看：</strong>为什么都继承 <code>OllamaError</code>，以及调用方如何捕获。</div>
+          </article>
+
+          <article class="module-card" data-layer="report">
+            <div class="module-top"><code>app/result_plugin.py</code><span class="module-lines">172 行</span></div>
+            <h3>JSON / Markdown 报告插件</h3>
+            <p>收集阶段结果，处理结果优先级，生成共享 payload 并原子写入。</p>
+            <div class="look"><strong>先看：</strong><code>_OUTCOME_PRIORITY</code>、<code>build_report()</code>、<code>render_markdown()</code>。</div>
+          </article>
+
+          <article class="module-card" data-layer="entry web">
+            <div class="module-top"><code>app/web.py</code><span class="module-lines">347 行</span></div>
+            <h3>本地 Web 服务与运行编排</h3>
+            <p>静态资源白名单、命令构造、RunManager、HTTP handler、单任务锁。</p>
+            <div class="look"><strong>先看：</strong><code>build_pytest_command()</code>、<code>RunManager.start()</code>、<code>ConsoleHandler</code>。</div>
+          </article>
+
+          <article class="module-card" data-layer="test">
+            <div class="module-top"><code>tests/conftest.py</code><span class="module-lines">100 行</span></div>
+            <h3>pytest 参数与 fixtures</h3>
+            <p>真实 API opt-in、用例筛选、模型/超时覆盖、响应缓存。</p>
+            <div class="look"><strong>先看：</strong><code>pytest_collection_modifyitems()</code> 和 <code>api_response</code>。</div>
+          </article>
+
+          <article class="module-card" data-layer="web">
+            <div class="module-top"><code>web/app.js</code><span class="module-lines">374 行</span></div>
+            <h3>前端交互</h3>
+            <p>加载 bootstrap、启动运行、轮询状态、渲染统计和逐项结果。</p>
+            <div class="look"><strong>先看：</strong><code>startRun()</code>、<code>pollRun()</code>、<code>renderResults()</code>。</div>
+          </article>
+
+          <article class="module-card" data-layer="web">
+            <div class="module-top"><code>web/index.html</code><span class="module-lines">226 行</span></div>
+            <h3>控制台结构</h3>
+            <p>测试配置、执行监视器、统计卡片、结果表和报告入口。</p>
+            <div class="look"><strong>先看：</strong>与 JS 对应的元素 id，以及表单的 suite 选项。</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="learning">
+        <div class="section-head">
+          <div>
+            <span class="index">06 / LEARNING ROUTES</span>
+            <h2>三种读法：15 分钟、1 小时、半天</h2>
+          </div>
+          <p>根据你现在的目标选择路线。不要同时追所有模块，先形成一条完整因果链。</p>
+        </div>
+
+        <div class="route-grid">
+          <div class="route">
+            <span class="time">15 MIN · 建立地图</span>
+            <h3>先知道项目怎么转起来</h3>
+            <ol>
+              <li>看本页“全局架构”，点开 Web、client、plugin 三个节点。</li>
+              <li>运行 <code>python -m pytest</code>，确认 81 passed / 9 skipped。</li>
+              <li>打开 <code>reports/report.html</code>，看 HTML 报告结构。</li>
+              <li>运行一次 Web 控制台，点“快速离线”。</li>
+            </ol>
+          </div>
+          <div class="route">
+            <span class="time">1 HOUR · 跟一条链路</span>
+            <h3>从测试追到客户端</h3>
+            <ol>
+              <li>读 <code>tests/test_client.py</code>，理解 Mock 如何替代网络。</li>
+              <li>跳转 <code>app/client.py</code>，对照断言看请求参数。</li>
+              <li>读 <code>tests/conftest.py</code> 的 opt-in 与响应缓存。</li>
+              <li>读 <code>tests/test_api.py</code>，区分状态码、契约、质量三层。</li>
+            </ol>
+          </div>
+          <div class="route">
+            <span class="time">HALF DAY · 动手改造</span>
+            <h3>新增一条规则和一个测试</h3>
+            <ol>
+              <li>在 <code>data/test_cases.json</code> 新增一组提示词。</li>
+              <li>在 <code>app/validation.py</code> 理解规则校验入口。</li>
+              <li>补一个离线测试，再补一个失败路径测试。</li>
+              <li>通过 Web 或 CLI 生成 JSON / Markdown 报告。</li>
+              <li>最后再读 <code>result_plugin</code>，理解报告如何消费测试结果。</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="panel panel-pad" style="margin-top:12px;">
+          <h3 style="margin:0 0 10px;font-size:14px;">自检问题</h3>
+          <details>
+            <summary>为什么真实 API 测试默认跳过，而不是检测到 Ollama 就自动运行？</summary>
+            <p>因为“服务在线”不等于“调用结果稳定”，也不等于用户愿意产生模型请求。显式 <code>--run-api</code> 把网络、耗时和模型不确定性变成用户主动选择，离线测试才能保持确定性。</p>
+          </details>
+          <details>
+            <summary>为什么同一个提示词的三项测试只请求一次模型？</summary>
+            <p><code>api_response</code> fixture 使用模块级字典按 <code>case_id</code> 缓存响应。状态码、响应契约和回答质量检查读取同一份响应，减少重复请求和结果漂移。</p>
+          </details>
+          <details>
+            <summary>为什么 teardown 失败时，call 通过也不能算 passed？</summary>
+            <p>因为测试资源的清理失败会影响结果可信度。插件用 <code>_OUTCOME_PRIORITY</code> 把 failed 放在最高优先级，确保结果反映整个测试生命周期，而不只是测试主体。</p>
+          </details>
+          <details>
+            <summary>为什么客户端要设置 <code>trust_env = False</code>？</summary>
+            <p>本地 Ollama 请求不应被系统代理或环境变量劫持。这个设置让本地请求直连，避免代理造成的超时、截断或错误路由。</p>
+          </details>
+          <details>
+            <summary>为什么 Web 启动 pytest 使用参数数组而不是 shell 字符串？</summary>
+            <p>参数数组避免 shell 解析用户输入，降低命令注入风险；同时让参数边界明确，模型名、用例 ID 等值不会被拼进一段可执行字符串。</p>
+          </details>
+        </div>
+      </section>
+
+      <section id="check">
+        <div class="section-head">
+          <div>
+            <span class="index">07 / SELF CHECK</span>
+            <h2>学习进度清单</h2>
+          </div>
+          <p>勾选后保存在本机浏览器。目标不是“全部打勾”，而是能不看代码解释每一项。</p>
+        </div>
+
+        <div class="panel panel-pad">
+          <div class="progress-wrap">
+            <div class="progress-head">
+              <span>已完成 <strong id="progress-count">0 / 8</strong></span>
+              <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="checklist" id="checklist">
+            <label class="check"><input type="checkbox" id="c1"><span>能画出五层架构，并说出每层至少一个文件。</span></label>
+            <label class="check"><input type="checkbox" id="c2"><span>能解释 <code>python -m pytest</code> 与 <code>--run-api</code> 的行为差异。</span></label>
+            <label class="check"><input type="checkbox" id="c3"><span>能说清一个提示词为什么只请求一次模型。</span></label>
+            <label class="check"><input type="checkbox" id="c4"><span>能追踪 setup / call / teardown 的失败优先级。</span></label>
+            <label class="check"><input type="checkbox" id="c5"><span>能解释 JSON 与 Markdown 如何共用同一个 payload。</span></label>
+            <label class="check"><input type="checkbox" id="c6"><span>能说出 Web 单任务锁和 127.0.0.1 绑定各自防的是什么。</span></label>
+            <label class="check"><input type="checkbox" id="c7"><span>能解释 subprocess 参数数组相比 shell 字符串的安全意义。</span></label>
+            <label class="check"><input type="checkbox" id="c8"><span>能独立新增一条规则，并补一个正常和一个失败测试。</span></label>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="command-title">
+        <div class="section-head">
+          <div>
+            <span class="index">REFERENCE</span>
+            <h2 id="command-title">常用命令速查</h2>
+          </div>
+        </div>
+        <div class="panel panel-pad">
+          <div class="command-block">
+            <div class="command"><span>离线测试</span><code>python -m pytest</code></div>
+            <div class="command"><span>真实 API 测试</span><code>python -m pytest --run-api</code></div>
+            <div class="command"><span>离线 JSON + Markdown 报告</span><code>python -m pytest -p app.result_plugin --results-json=reports/test-results.json --results-md=reports/test-results.md</code></div>
+            <div class="command"><span>启动 Web 控制台</span><code>python -m app.web</code></div>
+          </div>
+          <p style="margin:13px 0 0;color:var(--faint);font-size:11px;">
+            真实 API 测试需要本地 Ollama 和已安装模型；默认离线命令不会调用模型。项目定位是学习/演示工具，不是模型 benchmark。
+          </p>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>LOCAL AI TEST CENTER · LEARNING MAP</span>
+        <span>基于当前仓库代码与测试结果整理 · 静态 HTML · 离线可用</span>
+      </footer>
+    </main>
+  </div>
+
+  <a class="top-link" href="#top" aria-label="返回顶部">↑</a>
+
+  <script>
+    const nodeDetails = {
+      web: {
+        title: "Web 控制台",
+        file: "app/web.py · web/index.html · web/app.js",
+        body: "浏览器侧的入口。它把用户选择转换成 pytest 参数，启动子进程，并通过状态轮询更新界面。",
+        points: [
+          "固定静态资源白名单，未知路径直接 404。",
+          "只绑定 127.0.0.1，定位为本地工具。",
+          "前端不直接调用 Ollama，而是调用本地控制台 API。"
+        ]
+      },
+      doctor: {
+        title: "环境检查 CLI",
+        file: "app/doctor.py",
+        body: "在运行真实测试前检查配置、Ollama 连接和模型是否安装，并给出可操作的下一步。",
+        points: [
+          "配置或用例文件错误会在这里更早暴露。",
+          "模型不在清单中时返回非零退出码。",
+          "适合排查“为什么真实测试跑不起来”。"
+        ]
+      },
+      pytest: {
+        title: "pytest 命令行",
+        file: "tests/",
+        body: "项目的主测试入口。离线测试与真实 API 测试共用同一套用例和断言。",
+        points: [
+          "markers 区分 unit、api、response、errors、quality。",
+          "conftest.py 负责真实 API opt-in 和用例筛选。",
+          "pytest.ini 配置 HTML 报告和日志格式。"
+        ]
+      },
+      runmanager: {
+        title: "RunManager",
+        file: "app/web.py",
+        body: "管理 Web 侧的单次测试运行：检查并发、启动子进程、收集输出、读取结果。",
+        points: [
+          "锁内检查 status，避免同一时刻启动两个测试。",
+          "使用 LATC_RUN_ID 把本次运行与报告文件对应起来。",
+          "输出保留最后约 250KB，防止内存无限增长。"
+        ]
+      },
+      conftest: {
+        title: "pytest fixtures",
+        file: "tests/conftest.py",
+        body: "真实 API 测试的控制中心：决定是否运行、运行哪些提示词、如何复用模型响应。",
+        points: [
+          "没有 --run-api 时给 api 用例添加 skip marker。",
+          "参数化 api_case 来自 data/test_cases.json。",
+          "api_response 按 case_id 缓存一次请求。"
+        ]
+      },
+      plugin: {
+        title: "结果插件",
+        file: "app/result_plugin.py",
+        body: "观察 pytest 生命周期并生成结构化报告，不改变 pytest 的正常输出。",
+        points: [
+          "收集 setup / call / teardown 的耗时和 outcome。",
+          "failed > skipped > passed 的结果优先级。",
+          "JSON 与 Markdown 共用 build_report 生成的 payload。"
+        ]
+      },
+      client: {
+        title: "OllamaClient",
+        file: "app/client.py",
+        body: "项目与 Ollama 之间的唯一网络边界。所有请求、超时和响应结构问题都在这里被转换成项目异常。",
+        points: [
+          "send_prompt 负责构造 /api/chat 请求。",
+          "check_response 要求 HTTP 200 且顶层为 JSON 对象。",
+          "extract_answer 继续校验 message.content 是非空字符串。"
+        ]
+      },
+      cases: {
+        title: "用例加载",
+        file: "app/cases.py",
+        body: "把 JSON 中的提示词和规则转换成 PromptCase，并在调用模型前完成数据校验。",
+        points: [
+          "拒绝空 cases 数组。",
+          "拒绝重复 case id。",
+          "每条规则都通过 validate_rule 预检。"
+        ]
+      },
+      validation: {
+        title: "回答校验",
+        file: "app/validation.py",
+        body: "提供确定性的回答规则，不依赖模型自评。规则失败时返回具体原因。",
+        points: [
+          "contains_any / contains_all 做关键词检查。",
+          "regex 使用 re.search。",
+          "json_object 解析 JSON 并逐字段比较。"
+        ]
+      },
+      config: {
+        title: "配置与错误",
+        file: "app/config.py · app/errors.py",
+        body: "配置层把外部 JSON 变成可信的 Settings；错误层让不同故障在调用方可以被区分。",
+        points: [
+          "base_url 必须是 http/https 且包含主机。",
+          "timeout_seconds 必须是大于 0 的有限数字。",
+          "测试数据路径相对配置文件目录解析。"
+        ]
+      },
+      data: {
+        title: "测试数据",
+        file: "data/test_cases.json",
+        body: "项目自带三组提示词：加法、首都、JSON 格式。每组都配置了确定性检查规则。",
+        points: [
+          "addition：包含 2 或 二。",
+          "capital：包含北京。",
+          "json_format：要求 status=ok 的 JSON 对象。"
+        ]
+      },
+      reports: {
+        title: "报告产物",
+        file: "app/result_plugin.py · reports/*",
+        body: "报告是测试运行的最终可观测产物。HTML 适合浏览，JSON 适合程序读取，Markdown 适合提交或粘贴。",
+        points: [
+          "JSON 包含逐项结果和失败消息。",
+          "Markdown 包含摘要、版本、测试模式和失败列表。",
+          "Web 运行会自动生成 web-results.json / .md。"
+        ]
+      },
+      ollama: {
+        title: "Ollama 本地服务",
+        file: "config.json · app/client.py",
+        body: "唯一的外部模型依赖。离线测试不会访问它；真实 API 测试需要它运行并安装目标模型。",
+        points: [
+          "/api/tags 用于模型清单和健康检查。",
+          "/api/chat 用于非流式聊天请求。",
+          "客户端设置 trust_env=False，绕过系统代理。"
+        ]
+      }
+    };
+
+    const detail = document.getElementById("node-detail");
+    const nodes = document.querySelectorAll("[data-node]");
+
+    function showNode(key) {
+      const item = nodeDetails[key];
+      if (!item) return;
+      nodes.forEach((node) => node.classList.toggle("is-active", node.dataset.node === key));
+      detail.innerHTML = `
+        <div class="node-detail-head">
+          <strong>${item.title}</strong>
+          <code>${item.file}</code>
+        </div>
+        <p>${item.body}</p>
+        <ul>${item.points.map((point) => `<li>${point}</li>`).join("")}</ul>
+      `;
+    }
+
+    nodes.forEach((node) => node.addEventListener("click", () => showNode(node.dataset.node)));
+    showNode("web");
+
+    const tabs = document.querySelectorAll("[data-flow-tab]");
+    const panels = document.querySelectorAll("[data-flow-panel]");
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        tabs.forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-selected", String(active));
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.flowPanel !== tab.dataset.flowTab;
+        });
+      });
+    });
+
+    const filters = document.querySelectorAll("[data-filter]");
+    const modules = document.querySelectorAll(".module-card");
+
+    filters.forEach((filter) => {
+      filter.addEventListener("click", () => {
+        filters.forEach((item) => item.classList.toggle("is-active", item === filter));
+        const wanted = filter.dataset.filter;
+        modules.forEach((card) => {
+          const layers = (card.dataset.layer || "").split(/\s+/);
+          card.hidden = wanted !== "all" && !layers.includes(wanted);
+        });
+      });
+    });
+
+    const storageKey = "latc-learning-progress-v1";
+    const boxes = Array.from(document.querySelectorAll("#checklist input[type=checkbox]"));
+    const count = document.getElementById("progress-count");
+    const percent = document.getElementById("progress-percent");
+    const fill = document.getElementById("progress-fill");
+    const progressBar = document.querySelector('[role="progressbar"]');
+
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        if (Array.isArray(saved)) {
+          boxes.forEach((box) => { box.checked = saved.includes(box.id); });
+        }
+      } catch (error) {
+        /* localStorage may be unavailable for local files in some browsers. */
+      }
+    }
+
+    function updateProgress() {
+      const done = boxes.filter((box) => box.checked).length;
+      const value = Math.round((done / boxes.length) * 100);
+      boxes.forEach((box) => box.closest(".check").classList.toggle("done", box.checked));
+      count.textContent = `${done} / ${boxes.length}`;
+      percent.textContent = `${value}%`;
+      fill.style.width = `${value}%`;
+      progressBar.setAttribute("aria-valuenow", String(value));
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(boxes.filter((box) => box.checked).map((box) => box.id)));
+      } catch (error) {
+        /* Keep the page usable even if persistence is blocked. */
+      }
+    }
+
+    boxes.forEach((box) => box.addEventListener("change", updateProgress));
+    loadProgress();
+    updateProgress();
+
+    const sections = Array.from(document.querySelectorAll("main section[id]"));
+    const navLinks = Array.from(document.querySelectorAll(".nav a"));
+
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver((entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        navLinks.forEach((link) => {
+          link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`);
+        });
+      }, { rootMargin: "-18% 0px -68% 0px", threshold: [0.05, 0.25, 0.5] });
+      sections.forEach((section) => observer.observe(section));
+    }
+  </script>
+</body>
+</html>

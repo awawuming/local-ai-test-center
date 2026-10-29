@@ -22,6 +22,10 @@
 - **本地优先**：控制台只监听 `127.0.0.1`，无遥测，不上传提示词或结果。
 - **零前端依赖**：HTML、CSS、原生 JavaScript 和 Python 标准库网页服务。
 
+## 代码学习地图
+
+[打开交互式学习地图](docs/learning-map.html)，按“全局架构 → 三条执行链路 → 测试体系 → 模块索引 → 学习路线”的顺序理解项目。页面为自包含 HTML，可离线打开。
+
 ## 技术栈
 
 | 层次 | 技术 |
@@ -186,13 +190,18 @@ local-ai-test-center/
 │  ├─ validation.py        # 模型回答规则
 │  └─ web.py               # 本地网页服务与测试进程管理
 ├─ data/test_cases.json    # 可复用提示词和规则
-├─ docs/images/            # README 项目截图
+├─ docs/
+│  ├─ images/              # README 项目截图
+│  └─ learning-map.html    # 交互式代码学习地图
 ├─ reports/                # 本地生成的报告，不提交运行产物
 ├─ tests/                  # 单元、故障模拟与真实 API 测试
 ├─ web/                    # HTML、CSS、JavaScript 控制台
 ├─ config.json
 ├─ pytest.ini
 ├─ requirements.txt
+├─ LICENSE                 # MIT 许可证
+├─ CONTRIBUTING.md         # 贡献说明
+├─ SECURITY.md             # 安全边界与报告方式
 ├─ 启动测试中心.bat        # Windows 一键启动器
 ├─ README.md               # 简体中文说明
 └─ README.en.md            # English documentation
@@ -230,6 +239,10 @@ local-ai-test-center/
 - **结果含义**：测试通过只表示符合当前断言，不代表覆盖所有模型风险。
 - **运行时间**：真实测试耗时取决于模型加载、硬件和回答长度。
 
+## 许可证
+
+本项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。
+
 ## 使用 GitHub Desktop 打开
 
-选择 **File → Add local repository**，添加本仓库目录。提交初始版本后，可通过 **Publish repository** 发布到你自己的 GitHub 账号；发布前建议确认可见性和是否添加开源许可证。
+选择 **File → Add local repository**，添加本仓库目录。提交初始版本后，可通过 **Publish repository** 发布到你自己的 GitHub 账号；发布前建议确认可见性，并保留 `LICENSE` 中的版权信息。
