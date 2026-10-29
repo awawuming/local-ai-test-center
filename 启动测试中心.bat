@@ -13,6 +13,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
+python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Python 3.10 or newer is required.
+    python --version
+    pause
+    exit /b 1
+)
+
 python -c "import requests, pytest, pytest_html" >nul 2>&1
 if errorlevel 1 (
     echo Installing project dependencies...
