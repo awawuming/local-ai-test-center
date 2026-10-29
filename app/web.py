@@ -27,6 +27,12 @@ REPORT_PATH = PROJECT_ROOT / "reports" / "web-report.html"
 RESULTS_PATH = PROJECT_ROOT / "reports" / "web-results.json"
 SUITES = {"all", "offline", "api", "errors", "response"}
 REAL_API_SUITES = {"all", "api"}
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+REPORT_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+    "img-src data:; font-src data:; connect-src 'none'; form-action 'none'; "
+    "base-uri 'none'"
+)
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -35,13 +41,32 @@ STATIC_FILES = {
 }
 
 
+def _results_are_renderable(payload: object) -> bool:
+    """Reject result shapes the web UI cannot render without raising."""
+
+    if not isinstance(payload, dict):
+        return False
+    if not isinstance(payload.get("summary"), dict):
+        return False
+    tests = payload.get("tests")
+    if not isinstance(tests, list):
+        return False
+    for test in tests:
+        if not isinstance(test, dict):
+            return False
+        duration = test.get("duration")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+            return False
+    return True
+
+
 def build_pytest_command(options: dict) -> list[str]:
     """Validate web selections and build an argument list without a shell."""
 
     if not isinstance(options, dict):
         raise ValueError("请求体必须是 JSON 对象")
     suite = options.get("suite", "offline")
-    if suite not in SUITES:
+    if not isinstance(suite, str) or suite not in SUITES:
         raise ValueError(f"未知测试范围：{suite}")
 
     command = [
@@ -107,7 +132,9 @@ def get_bootstrap() -> dict:
     settings = load_config()
     cases = load_test_cases(settings.test_cases_path)
     health = {"online": False, "models": [], "error": ""}
-    health_settings = replace(settings, timeout_seconds=min(settings.timeout_seconds, 3))
+    health_settings = replace(
+        settings, timeout_seconds=min(settings.timeout_seconds, 3)
+    )
     try:
         with OllamaClient(health_settings) as client:
             health["models"] = client.list_models()
@@ -212,19 +239,33 @@ class RunManager:
 
         results = None
         try:
-            candidate = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
-            if candidate.get("run_id") == run_id:
-                results = candidate
+            raw_results = RESULTS_PATH.read_text(encoding="utf-8")
         except FileNotFoundError:
             self._append_output("\n未生成结构化结果文件，请检查终端日志。\n")
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             self._append_output(f"\n读取结构化结果失败：{exc}\n")
+        else:
+            try:
+                candidate = json.loads(raw_results)
+            except json.JSONDecodeError as exc:
+                self._append_output(f"\n读取结构化结果失败：{exc}\n")
+            else:
+                if not isinstance(candidate, dict):
+                    self._append_output("\n结构化结果格式无效，已忽略。\n")
+                elif candidate.get("run_id") != run_id:
+                    self._append_output("\n结构化结果不属于本次运行，已忽略。\n")
+                elif not _results_are_renderable(candidate):
+                    self._append_output("\n结构化结果格式无效，已忽略。\n")
+                else:
+                    results = candidate
 
         with self._lock:
             self._state["results"] = results
             self._state["returncode"] = returncode
             self._state["status"] = "passed" if returncode == 0 else "failed"
-            self._state["elapsed"] = round(time.monotonic() - self._started_monotonic, 1)
+            self._state["elapsed"] = round(
+                time.monotonic() - self._started_monotonic, 1
+            )
 
 
 class ConsoleServer(ThreadingHTTPServer):
@@ -240,12 +281,22 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
     server: ConsoleServer
 
-    def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
+    def _send_bytes(
+        self,
+        status: int,
+        body: bytes,
+        content_type: str,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -256,6 +307,36 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def _send_error(self, status: int, message: str) -> None:
         self._send_json({"error": message}, status)
 
+    def _request_is_local(self) -> bool:
+        try:
+            parsed = urlsplit(f"//{self.headers.get('Host', '')}")
+            port = parsed.port
+        except ValueError:
+            return False
+        if parsed.hostname not in LOCAL_HOSTS:
+            return False
+        return port in (None, self.server.server_address[1])
+
+    def _origin_is_allowed(self) -> bool:
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True
+        try:
+            parsed = urlsplit(origin)
+        except ValueError:
+            return False
+        host = self.headers.get("Host", "")
+        return parsed.scheme == "http" and parsed.netloc.lower() == host.lower()
+
+    def _discard_body(self) -> None:
+        """Consume an unread request body so Windows does not reset the connection."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return
+        if 0 < length <= 16_384:
+            self.rfile.read(length)
+
     def _read_json_body(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -263,14 +344,18 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             raise ValueError("无效的 Content-Length") from exc
         if not 0 < length <= 16_384:
             raise ValueError("请求体为空或过大")
+        body = self.rfile.read(length)
         if self.headers.get_content_type() != "application/json":
             raise ValueError("Content-Type 必须是 application/json")
         try:
-            return json.loads(self.rfile.read(length).decode("utf-8"))
+            return json.loads(body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("请求体不是有效 JSON") from exc
 
     def do_GET(self) -> None:
+        if not self._request_is_local():
+            self._send_error(403, "仅允许本地访问")
+            return
         path = urlsplit(self.path).path
         try:
             if path == "/api/bootstrap":
@@ -281,10 +366,17 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 self._send_json(self.server.manager.snapshot())
             elif path == "/report":
                 body = REPORT_PATH.read_bytes()
-                self._send_bytes(200, body, "text/html; charset=utf-8")
+                self._send_bytes(
+                    200,
+                    body,
+                    "text/html; charset=utf-8",
+                    {"Content-Security-Policy": REPORT_CSP},
+                )
             elif path in STATIC_FILES:
                 filename, content_type = STATIC_FILES[path]
-                self._send_bytes(200, (STATIC_DIR / filename).read_bytes(), content_type)
+                self._send_bytes(
+                    200, (STATIC_DIR / filename).read_bytes(), content_type
+                )
             else:
                 self._send_error(404, "页面或接口不存在")
         except FileNotFoundError:
@@ -293,7 +385,16 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send_error(500, str(exc))
 
     def do_POST(self) -> None:
+        if not self._request_is_local():
+            self._discard_body()
+            self._send_error(403, "仅允许本地访问")
+            return
+        if not self._origin_is_allowed():
+            self._discard_body()
+            self._send_error(403, "跨站请求被拒绝")
+            return
         if urlsplit(self.path).path != "/api/run":
+            self._discard_body()
             self._send_error(404, "接口不存在")
             return
         try:

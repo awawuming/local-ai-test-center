@@ -19,7 +19,7 @@ A runnable, reproducible learning project for testing local AI APIs. It goes bey
 - **Batch answer checks**: keyword, regular-expression, and JSON-object rules.
 - **Structured results**: pass rate, elapsed time, per-test outcomes, and failure details.
 - **Two report formats**: live web results and a self-contained pytest HTML report.
-- **Local-first design**: listens only on `127.0.0.1`, with no telemetry or prompt/result uploads.
+- **Local-first design**: listens only on `127.0.0.1`, validates Host/Origin to reject cross-site requests, and adds CSP and anti-framing headers to the report page; no telemetry or prompt/result uploads.
 - **No frontend dependencies**: HTML, CSS, vanilla JavaScript, and a Python standard-library web server.
 
 ## Technology Stack
@@ -98,7 +98,7 @@ python -m app.web
 5. Filter passed, failed, and skipped tests in the results table.
 6. Open the self-contained HTML report from the execution panel.
 
-Only one test run is allowed at a time to prevent concurrent model requests from interfering with each other. The current interface labels are Simplified Chinese; this document explains the complete workflow in English.
+Only one test run is allowed at a time to prevent concurrent model requests from interfering with each other. The console accepts same-origin requests only from `127.0.0.1` or `localhost`, and cross-site POST requests are rejected; the HTML report is likewise reachable only through the local server. The current interface labels are Simplified Chinese; this document explains the complete workflow in English.
 
 ## Command-Line Usage
 
@@ -199,12 +199,14 @@ local-ai-test-center/
 
 ## Verified Locally
 
-Verification environment: Windows 11, Python 3.14.4, and pytest 9.2.0.
+Verification environment: Windows 11 and pytest 9.2.0; the offline suite was run separately on Python 3.10.21, 3.11.16, 3.12.14, 3.13.15, and 3.14.4.
 
-- Offline regression: **78 passed, 9 skipped**; skipped tests are real API tests that were not explicitly enabled.
+- Offline regression: **117 passed, 9 skipped** on every Python version (126 collected); skipped tests are real API tests that were not explicitly enabled.
 - A web-initiated `addition` scenario against the real `deepseek-r1:8b` model: **3 passed, 0 failed**.
 - Model, prompt, and timeout propagation, live status polling, and HTML report access were verified.
+- Host/Origin validation, duplicate-run conflicts, subprocess start failures, non-zero exits, missing/corrupt/stale result files, and actual CSP-constrained report rendering in Edge were verified.
 - Desktop and narrow-screen layouts were rendered and inspected.
+- These are local offline verification results. The GitHub Actions matrix must be checked against the actual repository records and is not replaced by local results.
 - `langsmith` deprecation warnings in the test output do not affect this project's results.
 
 ## Troubleshooting and Limitations
