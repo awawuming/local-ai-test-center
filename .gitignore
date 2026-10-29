@@ -6,4 +6,5 @@ reports/*.html
 reports/*.css
 reports/*.js
 reports/*.json
+reports/*.md
 reports/*.png

@@ -53,6 +53,7 @@ def build_pytest_command(options: dict) -> list[str]:
         "-p",
         "app.result_plugin",
         "--results-json=reports/web-results.json",
+        "--results-md=reports/web-results.md",
     ]
     if suite in REAL_API_SUITES:
         model = options.get("model")

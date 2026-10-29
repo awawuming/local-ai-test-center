@@ -244,3 +244,83 @@ def test_duration_accumulates_all_test_phases(tmp_path):
 
     assert payload["tests"][0]["duration"] == 0.6667
     assert payload["summary"]["duration"] == 0.667
+
+
+def run_with_reports(pytester: pytest.Pytester, source: str):
+    output = pytester.path / "results.json"
+    markdown_output = pytester.path / "results.md"
+    test_path = pytester.makepyfile(source)
+    result = pytester.runpytest(
+        "-o",
+        "addopts=",
+        "-p",
+        "app.result_plugin",
+        f"--results-json={output}",
+        f"--results-md={markdown_output}",
+        str(test_path),
+    )
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    markdown = markdown_output.read_text(encoding="utf-8")
+    return result, payload, markdown
+
+
+def test_markdown_report_includes_metadata_and_mixed_outcomes(
+    pytester: pytest.Pytester,
+):
+    result, payload, markdown = run_with_reports(
+        pytester,
+        """
+        import pytest
+
+        def test_passes():
+            pass
+
+        def test_skips():
+            pytest.skip("not applicable")
+        """,
+    )
+
+    assert result.ret == pytest.ExitCode.OK
+    assert_counts(payload, total=2, passed=1, failed=0, skipped=1)
+    assert payload["started_at"]
+    assert payload["finished_at"]
+    assert payload["started_at"] <= payload["finished_at"]
+    assert payload["python_version"]
+    assert payload["pytest_version"]
+    assert payload["test_mode"] == "offline"
+    assert "# 测试报告" in markdown
+    assert "开始时间：" in markdown
+    assert "完成时间：" in markdown
+    assert "测试模式：离线" in markdown
+    assert "| 2 | 1 | 0 | 1 |" in markdown
+    assert "无失败用例。" in markdown
+
+
+def test_markdown_report_lists_failure_name_and_message(
+    pytester: pytest.Pytester,
+):
+    result, payload, markdown = run_with_reports(
+        pytester,
+        """
+        def test_passes():
+            pass
+
+        def test_fails():
+            raise AssertionError("report exploded")
+        """,
+    )
+
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    assert_counts(payload, total=2, passed=1, failed=1, skipped=0)
+    assert "test_fails" in markdown
+    assert "report exploded" in markdown
+    assert "无失败用例。" not in markdown
+
+
+def test_markdown_report_handles_empty_session(pytester: pytest.Pytester):
+    result, payload, markdown = run_with_reports(pytester, "")
+
+    assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
+    assert_counts(payload, total=0, passed=0, failed=0, skipped=0)
+    assert "| 0 | 0 | 0 | 0 |" in markdown
+    assert "无失败用例。" in markdown

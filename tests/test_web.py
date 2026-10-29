@@ -18,6 +18,7 @@ def test_offline_command_does_not_enable_real_api():
     assert "--run-api" not in command
     assert "--html=reports/web-report.html" in command
     assert "--results-json=reports/web-results.json" in command
+    assert "--results-md=reports/web-results.md" in command
 
 
 def test_real_api_command_applies_all_web_selections():

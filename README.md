@@ -18,7 +18,7 @@
 - **完整异常覆盖**：连接失败、超时、HTTP 错误、无效 JSON、字段缺失和类型错误。
 - **批量回答检查**：支持关键词、正则表达式和 JSON 对象规则。
 - **结构化结果**：展示通过率、耗时、逐项结果和失败原因。
-- **双报告产物**：网页实时结果 + 自包含 pytest HTML 报告。
+- **多格式报告**：网页实时结果、自包含 HTML、JSON 与 Markdown 摘要。
 - **本地优先**：控制台只监听 `127.0.0.1`，无遥测，不上传提示词或结果。
 - **零前端依赖**：HTML、CSS、原生 JavaScript 和 Python 标准库网页服务。
 
@@ -125,11 +125,24 @@ python -m pytest --run-api --case-id addition
 
 # 运行多组提示词并覆盖模型与超时
 python -m pytest --run-api --model deepseek-r1:8b --api-timeout 120 --case-id addition --case-id capital
+
+# 离线测试并生成 JSON 与 Markdown 报告
+python -m pytest -p app.result_plugin --results-json=reports/test-results.json --results-md=reports/test-results.md
+
+# 真实 API 测试并生成报告
+python -m pytest --run-api -p app.result_plugin --results-json=reports/api-results.json --results-md=reports/api-results.md
 ```
 
-默认命令行报告：`reports/report.html`  
-网页运行报告：`reports/web-report.html`  
-网页结构化结果：`reports/web-results.json`
+报告路径：
+
+- 默认命令行报告：`reports/report.html`
+- 网页运行报告：`reports/web-report.html`
+- 网页结构化结果：`reports/web-results.json`
+- 网页 Markdown 报告：`reports/web-results.md`
+
+JSON 与 Markdown 报告由 `app.result_plugin` 生成，命令行需通过 `-p app.result_plugin` 加载插件。报告包含开始与完成时间、Python/pytest 版本、测试总数与通过/失败/跳过数量、失败用例名称和错误摘要，以及可靠的测试模式（离线或真实 API）；不会推测或伪造模型名称。
+
+`python -m pytest` 只运行离线测试，真实 API 用例会跳过；只有显式添加 `--run-api` 才会连接 Ollama 并调用模型。
 
 ## 配置
 
@@ -169,7 +182,7 @@ local-ai-test-center/
 │  ├─ config.py            # JSON 配置与校验
 │  ├─ doctor.py            # 独立环境检查
 │  ├─ errors.py            # 可区分的项目异常
-│  ├─ result_plugin.py     # pytest 结构化结果插件
+│  ├─ result_plugin.py     # pytest JSON/Markdown 报告插件
 │  ├─ validation.py        # 模型回答规则
 │  └─ web.py               # 本地网页服务与测试进程管理
 ├─ data/test_cases.json    # 可复用提示词和规则
@@ -201,7 +214,7 @@ local-ai-test-center/
 
 验证环境：Windows 11、Python 3.14.4、pytest 9.2.0。
 
-- 离线回归：**78 passed，9 skipped**；跳过项为未显式启用的真实 API 测试。
+- 离线回归：**81 passed，9 skipped**；跳过项为未显式启用的真实 API 测试。
 - 网页选择 `addition` 调用真实 `deepseek-r1:8b`：**3 passed，0 failed**。
 - 已验证模型、提示词和超时参数传递、实时状态轮询与 HTML 报告访问。
 - 已实际渲染检查桌面和窄屏控制台。
