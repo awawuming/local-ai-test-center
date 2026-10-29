@@ -201,7 +201,7 @@ local-ai-test-center/
 
 验证环境：Windows 11、Python 3.14.4、pytest 9.2.0。
 
-- 离线回归：**68 passed，9 skipped**；跳过项为未显式启用的真实 API 测试。
+- 离线回归：**78 passed，9 skipped**；跳过项为未显式启用的真实 API 测试。
 - 网页选择 `addition` 调用真实 `deepseek-r1:8b`：**3 passed，0 failed**。
 - 已验证模型、提示词和超时参数传递、实时状态轮询与 HTML 报告访问。
 - 已实际渲染检查桌面和窄屏控制台。

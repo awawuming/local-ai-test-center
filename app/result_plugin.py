@@ -11,6 +11,9 @@ from pathlib import Path
 import pytest
 
 
+_OUTCOME_PRIORITY = {"passed": 0, "skipped": 1, "failed": 2}
+
+
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--results-json", help="将逐项测试结果写入指定 JSON 文件")
 
@@ -43,9 +46,10 @@ class ResultCollector:
         )
         entry["duration"] += report.duration
         if report.when == "call" or report.failed or report.skipped:
-            entry["outcome"] = report.outcome
-        if report.longrepr and (report.failed or report.skipped):
-            entry["message"] = str(report.longrepr)[:6000]
+            if _OUTCOME_PRIORITY[report.outcome] >= _OUTCOME_PRIORITY[entry["outcome"]]:
+                entry["outcome"] = report.outcome
+                if report.longrepr and (report.failed or report.skipped):
+                    entry["message"] = str(report.longrepr)[:6000]
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         tests = list(self.tests.values())
