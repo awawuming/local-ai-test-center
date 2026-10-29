@@ -88,6 +88,13 @@ def api_response(api_case, settings, api_response_cache):
     """Share one model request among the three tests for each prompt."""
 
     if api_case.case_id not in api_response_cache:
+        response_format = (
+            "json"
+            if any(rule["type"] == "json_object" for rule in api_case.rules)
+            else None
+        )
         with OllamaClient(settings) as client:
-            api_response_cache[api_case.case_id] = client.send_prompt(api_case.prompt)
+            api_response_cache[api_case.case_id] = client.send_prompt(
+                api_case.prompt, response_format=response_format
+            )
     return api_response_cache[api_case.case_id]

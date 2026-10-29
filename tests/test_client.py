@@ -34,6 +34,10 @@ def test_chat_uses_configured_model_url_timeout_and_prompt(settings):
         "stream": False,
     }
 
+    client.send_prompt("只输出 JSON", response_format="json")
+    call = session.request.call_args
+    assert call.kwargs["json"]["format"] == "json"
+
 
 def test_client_disables_environment_proxy(settings):
     client, session, _ = make_client(settings)
