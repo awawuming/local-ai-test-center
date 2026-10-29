@@ -201,7 +201,7 @@ local-ai-test-center/
 
 Verification environment: Windows 11, Python 3.14.4, and pytest 9.2.0.
 
-- Offline regression: **68 passed, 9 skipped**; skipped tests are real API tests that were not explicitly enabled.
+- Offline regression: **78 passed, 9 skipped**; skipped tests are real API tests that were not explicitly enabled.
 - A web-initiated `addition` scenario against the real `deepseek-r1:8b` model: **3 passed, 0 failed**.
 - Model, prompt, and timeout propagation, live status polling, and HTML report access were verified.
 - Desktop and narrow-screen layouts were rendered and inspected.
