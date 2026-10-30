@@ -41,23 +41,88 @@ STATIC_FILES = {
 }
 
 
-def _results_are_renderable(payload: object) -> bool:
-    """Reject result shapes the web UI cannot render without raising."""
+_RESULT_OUTCOMES = frozenset({"passed", "failed", "skipped"})
+_SUMMARY_COUNTS = ("total", "passed", "failed", "skipped")
+_REAP_TIMEOUT = 10.0
+
+
+def _is_non_negative_int(value: object) -> bool:
+    """Accept real integers only; bool is not a count."""
+
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_non_negative_finite_number(value: object) -> bool:
+    """Reject bools, NaN, Infinity, oversized ints, and negative durations."""
+
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except OverflowError:
+        # int is too large to compare as a float, so it is not a duration.
+        return False
+
+
+def _results_validation_error(payload: object) -> str | None:
+    """Return the first reason the structured result cannot be trusted."""
 
     if not isinstance(payload, dict):
-        return False
-    if not isinstance(payload.get("summary"), dict):
-        return False
+        return "顶层不是 JSON 对象"
+    run_id = payload.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        return "run_id 缺失或不是非空字符串"
+    finished_at = payload.get("finished_at")
+    if not isinstance(finished_at, str) or not finished_at:
+        return "finished_at 缺失或不是非空字符串"
+    if not _is_non_negative_int(payload.get("exit_status")):
+        return "exit_status 必须是非负整数"
+    summary = payload.get("summary")
+    if not isinstance(summary, dict):
+        return "summary 必须是 JSON 对象"
     tests = payload.get("tests")
     if not isinstance(tests, list):
-        return False
-    for test in tests:
+        return "tests 必须是列表"
+
+    for field in _SUMMARY_COUNTS:
+        if not _is_non_negative_int(summary.get(field)):
+            return f"summary.{field} 必须是非负整数"
+    if not _is_non_negative_finite_number(summary.get("duration")):
+        return "summary.duration 必须是有限非负数字"
+    if summary["total"] != summary["passed"] + summary["failed"] + summary["skipped"]:
+        return "summary.total 与通过、失败、跳过计数之和不一致"
+    if len(tests) != summary["total"]:
+        return "tests 数量与 summary.total 不一致"
+
+    counts = {"passed": 0, "failed": 0, "skipped": 0}
+    for index, test in enumerate(tests):
         if not isinstance(test, dict):
-            return False
-        duration = test.get("duration")
-        if isinstance(duration, bool) or not isinstance(duration, (int, float)):
-            return False
-    return True
+            return f"tests[{index}] 不是 JSON 对象"
+        nodeid = test.get("nodeid")
+        if not isinstance(nodeid, str) or not nodeid:
+            return f"tests[{index}].nodeid 缺失或不是非空字符串"
+        name = test.get("name")
+        if not isinstance(name, str) or not name:
+            return f"tests[{index}].name 缺失或不是非空字符串"
+        outcome = test.get("outcome")
+        if not isinstance(outcome, str) or outcome not in _RESULT_OUTCOMES:
+            return f"tests[{index}].outcome 不在允许枚举中"
+        if not _is_non_negative_finite_number(test.get("duration")):
+            return f"tests[{index}].duration 必须是有限非负数字"
+        if not isinstance(test.get("message"), str):
+            return f"tests[{index}].message 必须是字符串"
+        counts[outcome] += 1
+
+    for field in _SUMMARY_COUNTS[1:]:
+        if counts[field] != summary[field]:
+            return f"summary.{field} 与 tests 逐项统计不一致"
+    return None
+
+
+def _results_are_renderable(payload: object) -> bool:
+    """Reject result shapes the web UI cannot render or trust."""
+
+    return _results_validation_error(payload) is None
 
 
 def build_pytest_command(options: dict) -> list[str]:
@@ -169,6 +234,9 @@ class RunManager:
             "run_id": "",
             "suite": "",
             "status": "idle",
+            "execution_status": None,
+            "result_status": None,
+            "output_status": None,
             "output": "",
             "results": None,
             "returncode": None,
@@ -197,6 +265,9 @@ class RunManager:
                 "run_id": run_id,
                 "suite": suite,
                 "status": "running",
+                "execution_status": None,
+                "result_status": None,
+                "output_status": None,
                 "output": "",
                 "results": None,
                 "returncode": None,
@@ -213,59 +284,218 @@ class RunManager:
         thread.start()
         return self.snapshot()
 
-    def _execute(self, command: list[str], run_id: str) -> None:
-        returncode = -1
-        environment = os.environ.copy()
-        environment["PYTHONUTF8"] = "1"
-        environment["LATC_RUN_ID"] = run_id
-        try:
-            process = subprocess.Popen(
-                command,
-                cwd=PROJECT_ROOT,
-                env=environment,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-            )
-            self._append_output(f"$ python {' '.join(command[2:])}\n\n")
-            for line in process.stdout:
-                self._append_output(line)
-            returncode = process.wait()
-        except OSError as exc:
-            self._append_output(f"\n无法启动 pytest：{exc}\n")
+    def _load_results(self, run_id: str) -> tuple[dict | None, str]:
+        """Read and classify the structured result written for this run."""
 
-        results = None
         try:
             raw_results = RESULTS_PATH.read_text(encoding="utf-8")
         except FileNotFoundError:
             self._append_output("\n未生成结构化结果文件，请检查终端日志。\n")
+            return None, "missing"
         except (OSError, UnicodeDecodeError) as exc:
             self._append_output(f"\n读取结构化结果失败：{exc}\n")
+            return None, "unreadable"
+        try:
+            candidate = json.loads(raw_results)
+        except json.JSONDecodeError as exc:
+            self._append_output(f"\n读取结构化结果失败：{exc}\n")
+            return None, "invalid"
+        if not isinstance(candidate, dict):
+            self._append_output("\n结构化结果格式无效，已忽略。\n")
+            return None, "invalid"
+        candidate_run_id = candidate.get("run_id")
+        if not isinstance(candidate_run_id, str) or not candidate_run_id:
+            self._append_output("\n结构化结果格式无效，已忽略。\n")
+            return None, "invalid"
+        if candidate_run_id != run_id:
+            self._append_output("\n结构化结果不属于本次运行，已忽略。\n")
+            return None, "stale"
+        if not _results_are_renderable(candidate):
+            reason = _results_validation_error(candidate)
+            self._append_output(f"\n结构化结果格式无效（{reason}），已忽略。\n")
+            return None, "invalid"
+        return candidate, "valid"
+
+    def _collect_stdout(self, process: subprocess.Popen) -> str:
+        """Drain stdout, reporting whether the capture finished cleanly.
+
+        Any exception here must not kill the worker thread or leave the child
+        un-reaped, so it is logged and classified instead of being re-raised.
+        """
+
+        try:
+            for line in process.stdout:
+                self._append_output(line)
+        except Exception as exc:  # noqa: BLE001 - must never crash the worker
+            self._append_output(f"\n读取测试输出时发生异常：{exc}\n")
+            return "partial"
+        return "complete"
+
+    def _reap_process(
+        self, process: subprocess.Popen, stdout_drained: bool
+    ) -> int | None:
+        """Reclaim the child and return its exit code, or None when unknown.
+
+        A fully-drained child gets a bounded grace period to exit on its own;
+        when capture was interrupted the child may be blocked on a full pipe,
+        so it is escalated to terminate immediately. Every wait is bounded so
+        a stuck child cannot block the worker forever.
+        """
+
+        if stdout_drained:
+            try:
+                return process.wait(timeout=_REAP_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                self._append_output("\n测试进程未在限时内结束，正在终止。\n")
+            except OSError as exc:
+                self._append_output(f"\n等待测试进程结束时发生异常：{exc}\n")
+                return None
         else:
             try:
-                candidate = json.loads(raw_results)
-            except json.JSONDecodeError as exc:
-                self._append_output(f"\n读取结构化结果失败：{exc}\n")
-            else:
-                if not isinstance(candidate, dict):
-                    self._append_output("\n结构化结果格式无效，已忽略。\n")
-                elif candidate.get("run_id") != run_id:
-                    self._append_output("\n结构化结果不属于本次运行，已忽略。\n")
-                elif not _results_are_renderable(candidate):
-                    self._append_output("\n结构化结果格式无效，已忽略。\n")
-                else:
-                    results = candidate
+                code = process.poll()
+            except OSError as exc:
+                self._append_output(f"\n查询测试进程状态时发生异常：{exc}\n")
+                return None
+            if code is not None:
+                return code
+            self._append_output("\n测试进程仍在运行，正在终止。\n")
 
-        with self._lock:
-            self._state["results"] = results
-            self._state["returncode"] = returncode
-            self._state["status"] = "passed" if returncode == 0 else "failed"
-            self._state["elapsed"] = round(
-                time.monotonic() - self._started_monotonic, 1
+        return self._terminate_and_reap(process)
+
+    def _terminate_and_reap(self, process: subprocess.Popen) -> int | None:
+        """Terminate the child, escalating to kill; return code or None."""
+
+        try:
+            process.terminate()
+        except OSError as exc:
+            self._append_output(f"\n终止测试进程失败：{exc}\n")
+            return self._recheck_after_failed_terminate(process)
+
+        try:
+            return process.wait(timeout=_REAP_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            self._append_output("\n测试进程未在限时内结束，强制结束。\n")
+        except OSError as exc:
+            self._append_output(f"\n等待测试进程结束时发生异常：{exc}\n")
+            return None
+
+        try:
+            process.kill()
+        except OSError as exc:
+            self._append_output(f"\n强制结束测试进程失败：{exc}\n")
+            return None
+
+        try:
+            return process.wait(timeout=_REAP_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            self._append_output("\n测试进程仍无法回收，放弃等待。\n")
+            return None
+        except OSError as exc:
+            self._append_output(f"\n等待测试进程结束时发生异常：{exc}\n")
+            return None
+
+    def _recheck_after_failed_terminate(self, process: subprocess.Popen) -> int | None:
+        """Recover from a failed terminate by re-checking process state.
+
+        The child may have exited on its own between terminate and poll, so
+        re-check before escalating to kill.
+        """
+
+        try:
+            code = process.poll()
+        except OSError as exc:
+            self._append_output(f"\n查询测试进程状态时发生异常：{exc}\n")
+            return None
+
+        if code is not None:
+            return code
+
+        self._append_output("\n测试进程仍在运行，强制结束。\n")
+        try:
+            process.kill()
+        except OSError as exc:
+            self._append_output(f"\n强制结束测试进程失败：{exc}\n")
+            return None
+
+        try:
+            return process.wait(timeout=_REAP_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            self._append_output("\n测试进程仍无法回收，放弃等待。\n")
+            return None
+        except OSError as exc:
+            self._append_output(f"\n等待测试进程结束时发生异常：{exc}\n")
+            return None
+
+    def _execute(self, command: list[str], run_id: str) -> None:
+        returncode = -1
+        execution_status = "start_failed"
+        result_status = "missing"
+        output_status = "failed"
+        results = None
+        environment = os.environ.copy()
+        environment["PYTHONUTF8"] = "1"
+        environment["LATC_RUN_ID"] = run_id
+        try:
+            try:
+                process = subprocess.Popen(
+                    command,
+                    cwd=PROJECT_ROOT,
+                    env=environment,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    bufsize=1,
+                )
+            except OSError as exc:
+                self._append_output(f"\n无法启动 pytest：{exc}\n")
+                self._append_output("pytest 未启动，本次运行没有结构化结果。\n")
+            else:
+                self._append_output(f"$ python {' '.join(command[2:])}\n\n")
+                output_status = self._collect_stdout(process)
+                returncode = self._reap_process(
+                    process, stdout_drained=output_status == "complete"
+                )
+                execution_status = (
+                    "completed" if returncode is not None else "reap_failed"
+                )
+                results, result_status = self._load_results(run_id)
+
+                if results is not None:
+                    if returncode is None:
+                        self._append_output(
+                            "\n无法确认进程真实退出码，本次运行不判定为通过。\n"
+                        )
+                    else:
+                        if results["summary"]["failed"]:
+                            self._append_output(
+                                "\n结构化结果中存在失败用例，本次运行不判定为通过。\n"
+                            )
+                        if results["exit_status"] != returncode:
+                            self._append_output(
+                                f"\n结构化结果记录的退出码 {results['exit_status']} "
+                                f"与实际退出码 {returncode} 不一致，本次运行不判定为通过。\n"
+                            )
+        finally:
+            passed = (
+                execution_status == "completed"
+                and returncode == 0
+                and result_status == "valid"
+                and results is not None
+                and results["summary"]["failed"] == 0
+                and results["exit_status"] == returncode
             )
+            with self._lock:
+                self._state["results"] = results
+                self._state["returncode"] = returncode
+                self._state["execution_status"] = execution_status
+                self._state["result_status"] = result_status
+                self._state["output_status"] = output_status
+                self._state["status"] = "passed" if passed else "failed"
+                self._state["elapsed"] = round(
+                    time.monotonic() - self._started_monotonic, 1
+                )
 
 
 class ConsoleServer(ThreadingHTTPServer):

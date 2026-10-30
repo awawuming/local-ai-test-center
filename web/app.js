@@ -3,6 +3,7 @@
 const state = {
   bootstrap: null,
   running: false,
+  runId: null,
   results: [],
   output: "",
   pollTimer: null,
@@ -33,6 +34,7 @@ const elements = {
   resultsEmpty: $("results-empty"),
   resultsCount: $("results-count"),
   resultFilter: $("result-filter"),
+  logWarning: $("log-warning"),
   toast: $("toast"),
 };
 
@@ -47,9 +49,57 @@ const suiteLabels = {
 const runStatus = {
   idle: { label: "等待运行", symbol: "○", hint: "准备就绪，等待你的指令" },
   running: { label: "正在执行", symbol: "◌", hint: "pytest 正在运行，请保持此窗口开启" },
-  passed: { label: "全部通过", symbol: "✓", hint: "运行完成，所有已执行检查均通过" },
+  passed: { label: "运行成功", symbol: "✓", hint: "运行完成，结构化结果校验通过" },
   failed: { label: "存在问题", symbol: "×", hint: "运行完成，请检查失败明细或终端日志" },
 };
+
+const resultStatusHints = {
+  missing: "本次运行未生成结构化结果文件，无法展示逐项结果。",
+  invalid: "结构化结果格式无效或内容相互矛盾，无法展示逐项结果。",
+  stale: "结构化结果不属于本次运行，已忽略。",
+  unreadable: "结构化结果文件无法读取，请检查文件权限或编码。",
+};
+
+const executionStatusHints = {
+  start_failed: "pytest 进程启动失败，请检查终端日志。",
+  reap_failed: "测试进程无法确认结束，退出码未知，请查看终端日志。",
+};
+
+const outputStatusWarnings = {
+  partial: "控制台日志采集不完整，部分输出可能缺失。",
+  failed: "未能采集到测试输出。",
+};
+
+function executionHint(run, meta, resultHint) {
+  if (run.status === "running" || run.status === "idle") return meta.hint;
+  if (run.status === "failed") {
+    if (run.execution_status === "start_failed") return executionStatusHints.start_failed;
+    if (run.execution_status === "reap_failed" || run.returncode === null || run.returncode === undefined) {
+      return executionStatusHints.reap_failed;
+    }
+    if (resultHint) return resultHint;
+    return "运行完成，但存在失败用例，请查看结果明细与终端日志。";
+  }
+  return meta.hint;
+}
+
+function logWarning(run) {
+  if (run.status === "running" || run.status === "idle") return "";
+  return outputStatusWarnings[run.output_status] || "";
+}
+
+function completionMessage(run) {
+  if (run.status === "passed") {
+    if (run.output_status === "partial") return "测试通过，但日志采集不完整。";
+    if (run.output_status === "failed") return "测试通过，但未能采集到测试输出。";
+    return "测试完成，运行成功。";
+  }
+  const meta = runStatus[run.status] || runStatus.idle;
+  const hint = executionHint(run, meta, resultStatusHints[run.result_status] || "");
+  const warning = logWarning(run);
+  const missingLog = warning && run.execution_status !== "start_failed" ? ` ${warning}` : "";
+  return `测试未通过：${hint}${missingLog}`;
+}
 
 function showToast(message) {
   clearTimeout(state.toastTimer);
@@ -164,10 +214,19 @@ function renderCases() {
   updateCaseCount();
 }
 
-function resetStats() {
+function resetStats(skipText = "测试正在执行", failedText = "结果将在运行后更新") {
   ["stat-total", "stat-rate", "stat-passed", "stat-duration"].forEach((id) => { $(id).textContent = "—"; });
-  $("stat-skipped").textContent = "测试正在执行";
-  $("stat-failed").textContent = "结果将在运行后更新";
+  $("stat-skipped").textContent = skipText;
+  $("stat-failed").textContent = failedText;
+}
+
+function clearResultsView(title, detail) {
+  state.results = [];
+  elements.resultsBody.replaceChildren();
+  elements.resultsCount.textContent = "0 ITEMS";
+  elements.resultsEmpty.hidden = false;
+  elements.resultsEmpty.querySelector("strong").textContent = title;
+  elements.resultsEmpty.querySelector("p").textContent = detail;
 }
 
 function renderStats(summary, elapsed) {
@@ -233,8 +292,9 @@ function renderResults() {
   if (tests.length === 0 && state.results.length > 0) {
     elements.resultsEmpty.querySelector("strong").textContent = "当前筛选没有结果";
     elements.resultsEmpty.querySelector("p").textContent = "尝试切换上方的结果筛选条件。";
-  } else if (state.results.length > 0) {
-    elements.resultsEmpty.querySelector("strong").textContent = "还没有测试结果";
+  } else if (tests.length === 0) {
+    elements.resultsEmpty.querySelector("strong").textContent = "没有测试结果";
+    elements.resultsEmpty.querySelector("p").textContent = "本次运行没有收集到可展示的测试项。";
   }
 }
 
@@ -256,7 +316,25 @@ function renderRun(run) {
   elements.hint.replaceChildren();
   const dot = document.createElement("span");
   dot.className = `hint-dot ${run.status}`;
-  elements.hint.append(dot, document.createTextNode(` ${meta.hint}`));
+  const resultHint = resultStatusHints[run.result_status] || "";
+  const hintText = executionHint(run, meta, resultHint);
+  elements.hint.append(dot, document.createTextNode(` ${hintText}`));
+
+  const warning = logWarning(run);
+  if (warning) {
+    elements.logWarning.textContent = warning;
+    elements.logWarning.hidden = false;
+  } else {
+    elements.logWarning.textContent = "";
+    elements.logWarning.hidden = true;
+  }
+
+  if (run.run_id && run.run_id !== state.runId) {
+    state.runId = run.run_id;
+    elements.report.hidden = true;
+    clearResultsView("测试正在执行", "逐项结果将在运行结束后显示。");
+    resetStats();
+  }
 
   if (run.output && run.output !== state.output) {
     const nearBottom = elements.terminal.scrollHeight - elements.terminal.scrollTop - elements.terminal.clientHeight < 60;
@@ -264,11 +342,20 @@ function renderRun(run) {
     elements.terminal.textContent = run.output;
     if (nearBottom || state.running) elements.terminal.scrollTop = elements.terminal.scrollHeight;
   }
-  if (run.results) {
+  if (run.result_status === "valid" && run.results) {
     state.results = run.results.tests || [];
     renderStats(run.results.summary, run.elapsed);
     renderResults();
     elements.report.hidden = false;
+  } else if (run.status === "idle") {
+    clearResultsView("还没有测试结果", "完成一次运行后，这里会展示每个用例的状态、耗时与失败原因。");
+    resetStats("等待首次运行", "结果将在运行后更新");
+  } else if (run.status === "failed") {
+    clearResultsView(
+      "结构化结果不可用",
+      resultHint || "本次运行没有可用的结构化结果，请查看终端日志。"
+    );
+    resetStats("结构化结果不可用", "请查看终端日志");
   }
   updateControls();
 }
@@ -299,8 +386,7 @@ async function pollRun() {
     if (run.status === "running") {
       state.pollTimer = setTimeout(pollRun, 700);
     } else if (wasRunning) {
-      if (run.status === "passed") showToast("测试完成，所有已执行检查均通过。");
-      else showToast("测试已完成，但存在失败或启动错误，请查看结果明细。");
+      showToast(completionMessage(run));
     }
   } catch (error) {
     showToast(`状态刷新失败：${error.message}，将自动重试。`);
@@ -317,12 +403,11 @@ async function startRun(event) {
     showToast("真实 API 测试至少需要选择一组提示词。");
     return;
   }
-  state.results = [];
+  state.runId = null;
   state.output = "";
-  elements.resultsBody.replaceChildren();
-  elements.resultsEmpty.hidden = false;
   elements.report.hidden = true;
   elements.terminal.textContent = "正在启动 pytest…\n";
+  clearResultsView("测试正在执行", "逐项结果将在运行结束后显示。");
   resetStats();
   state.running = true;
   elements.currentTask.textContent = suiteLabels[suite];

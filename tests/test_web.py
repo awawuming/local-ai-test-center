@@ -4,6 +4,7 @@ import http.client
 import json
 import threading
 import time
+from collections import Counter
 
 import pytest
 
@@ -125,12 +126,75 @@ class StubManager:
 
 
 class FakeProcess:
-    def __init__(self, lines=(), returncode=0):
+    """Scripted stand-in for subprocess.Popen.
+
+    ``wait_sequence`` is the exact script for ``wait()``: each entry is an int
+    to return or an exception to raise. When provided, a ``wait()`` call beyond
+    the script raises AssertionError so an unexpected call is not silently
+    masked by ``returncode``. ``running``/``poll_error`` script ``poll()``;
+    ``terminate_error``/``kill_error`` script their respective calls.
+    """
+
+    def __init__(
+        self,
+        lines=(),
+        returncode=0,
+        *,
+        running=False,
+        poll_error=None,
+        wait_sequence=None,
+        terminate_error=None,
+        kill_error=None,
+    ):
         self.stdout = list(lines)
         self.returncode = returncode
+        self.running = running
+        self.poll_error = poll_error
+        self.wait_sequence = list(wait_sequence) if wait_sequence is not None else None
+        self.terminate_error = terminate_error
+        self.kill_error = kill_error
+        self.terminated = False
+        self.killed = False
+        self.wait_calls = []
 
-    def wait(self):
-        return self.returncode
+    def poll(self):
+        if self.poll_error is not None:
+            raise self.poll_error
+        return None if self.running else self.returncode
+
+    def wait(self, timeout=None):
+        self.wait_calls.append(timeout)
+        if self.wait_sequence is None:
+            return self.returncode
+        if not self.wait_sequence:
+            raise AssertionError(f"unexpected wait() call #{len(self.wait_calls)}")
+        outcome = self.wait_sequence.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    def terminate(self):
+        self.terminated = True
+        if self.terminate_error is not None:
+            raise self.terminate_error
+
+    def kill(self):
+        self.killed = True
+        if self.kill_error is not None:
+            raise self.kill_error
+
+
+class RaisingStdout:
+    """Iterable that yields each line then raises, simulating a read failure."""
+
+    def __init__(self, lines, error):
+        self._lines = list(lines)
+        self._error = error
+
+    def __iter__(self):
+        for line in self._lines:
+            yield line
+        raise self._error
 
 
 def http_request(server, method, path, body=None, content_type=None, headers=None):
@@ -444,6 +508,88 @@ def test_start_creates_run_state_and_starts_worker(monkeypatch):
     assert started["args"][1] == state["run_id"]
 
 
+def make_result_test(nodeid, outcome="passed", duration=0.01, message=""):
+    return {
+        "nodeid": nodeid,
+        "name": nodeid.rsplit("::", 1)[-1],
+        "outcome": outcome,
+        "duration": duration,
+        "message": message,
+    }
+
+
+def valid_payload(run_id="run-1", exit_status=0, outcomes=("passed",)):
+    tests = [
+        make_result_test(f"tests/test_demo.py::test_{outcome}_{index}", outcome)
+        for index, outcome in enumerate(outcomes)
+    ]
+    counts = Counter(test["outcome"] for test in tests)
+    return {
+        "run_id": run_id,
+        "finished_at": "2026-10-30T00:00:00+00:00",
+        "exit_status": exit_status,
+        "summary": {
+            "total": len(tests),
+            "passed": counts["passed"],
+            "failed": counts["failed"],
+            "skipped": counts["skipped"],
+            "duration": round(sum(test["duration"] for test in tests), 3),
+        },
+        "tests": tests,
+    }
+
+
+_MISSING = object()
+
+
+def _write_results(results_path, payload=_MISSING, raw=None):
+    if raw is not None:
+        if isinstance(raw, bytes):
+            results_path.write_bytes(raw)
+        else:
+            results_path.write_text(raw, encoding="utf-8")
+    elif payload is not _MISSING:
+        results_path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def execute_with_process(
+    monkeypatch,
+    tmp_path,
+    process,
+    *,
+    payload=_MISSING,
+    raw=None,
+    run_id="run-1",
+):
+    results_path = tmp_path / "results.json"
+    _write_results(results_path, payload, raw)
+    monkeypatch.setattr(web.subprocess, "Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(web, "RESULTS_PATH", results_path)
+
+    manager = make_running_manager(run_id)
+    manager._execute(["python", "-m", "pytest"], run_id)
+    return manager.snapshot()
+
+
+def execute_with_results(
+    monkeypatch,
+    tmp_path,
+    *,
+    payload=_MISSING,
+    raw=None,
+    run_id="run-1",
+    returncode=0,
+):
+    return execute_with_process(
+        monkeypatch,
+        tmp_path,
+        FakeProcess(returncode=returncode),
+        payload=payload,
+        raw=raw,
+        run_id=run_id,
+    )
+
+
 def test_execute_reads_matching_results_and_marks_passed(monkeypatch, tmp_path):
     process = FakeProcess(["line one\n", "line two\n"], returncode=0)
     captured = {}
@@ -454,24 +600,7 @@ def test_execute_reads_matching_results_and_marks_passed(monkeypatch, tmp_path):
         return process
 
     results_path = tmp_path / "results.json"
-    results_path.write_text(
-        json.dumps(
-            {
-                "run_id": "run-1",
-                "summary": {"total": 1, "passed": 1},
-                "tests": [
-                    {
-                        "nodeid": "tests/test_demo.py::test_demo",
-                        "name": "test_demo",
-                        "outcome": "passed",
-                        "duration": 0.01,
-                        "message": "",
-                    }
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
+    results_path.write_text(json.dumps(valid_payload("run-1")), encoding="utf-8")
     monkeypatch.setattr(web.subprocess, "Popen", fake_popen)
     monkeypatch.setattr(web, "RESULTS_PATH", results_path)
 
@@ -480,9 +609,11 @@ def test_execute_reads_matching_results_and_marks_passed(monkeypatch, tmp_path):
 
     state = manager.snapshot()
     assert state["status"] == "passed"
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "valid"
     assert state["returncode"] == 0
     assert state["results"]["summary"]["passed"] == 1
-    assert state["results"]["tests"][0]["name"] == "test_demo"
+    assert state["results"]["tests"][0]["name"] == "test_passed_0"
     assert "line one" in state["output"]
     assert "$ python pytest --verbose" in state["output"]
     assert captured["kwargs"]["cwd"] == web.PROJECT_ROOT
@@ -490,135 +621,180 @@ def test_execute_reads_matching_results_and_marks_passed(monkeypatch, tmp_path):
     assert captured["kwargs"]["encoding"] == "utf-8"
 
 
-def test_execute_ignores_results_from_previous_run(monkeypatch, tmp_path):
-    results_path = tmp_path / "results.json"
-    results_path.write_text(
-        json.dumps({"run_id": "other-run", "summary": {}}),
-        encoding="utf-8",
+def test_execute_marks_run_with_skipped_tests_as_passed(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch,
+        tmp_path,
+        payload=valid_payload(outcomes=("passed", "skipped")),
     )
-    monkeypatch.setattr(
-        web.subprocess, "Popen", lambda *args, **kwargs: FakeProcess(returncode=0)
-    )
-    monkeypatch.setattr(web, "RESULTS_PATH", results_path)
 
-    manager = make_running_manager("run-1")
-    manager._execute(["python", "-m", "pytest"], "run-1")
-
-    state = manager.snapshot()
     assert state["status"] == "passed"
-    assert state["returncode"] == 0
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "valid"
+    assert state["results"]["summary"]["skipped"] == 1
+    assert [test["outcome"] for test in state["results"]["tests"]] == [
+        "passed",
+        "skipped",
+    ]
+
+
+def test_execute_rejects_results_from_previous_run(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch, tmp_path, payload=valid_payload("other-run")
+    )
+
+    assert state["status"] == "failed"
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "stale"
     assert state["results"] is None
+    assert "不属于本次运行" in state["output"]
 
 
 def test_execute_rejects_non_object_results(monkeypatch, tmp_path):
-    results_path = tmp_path / "results.json"
-    results_path.write_text(json.dumps([{"run_id": "run-1"}]), encoding="utf-8")
-    monkeypatch.setattr(
-        web.subprocess, "Popen", lambda *args, **kwargs: FakeProcess(returncode=0)
-    )
-    monkeypatch.setattr(web, "RESULTS_PATH", results_path)
+    state = execute_with_results(monkeypatch, tmp_path, payload=[{"run_id": "run-1"}])
 
-    manager = make_running_manager("run-1")
-    manager._execute(["python", "-m", "pytest"], "run-1")
-
-    state = manager.snapshot()
-    assert state["status"] == "passed"
-    assert state["results"] is None
-    assert "结构化结果格式无效" in state["output"]
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"run_id": "run-1", "summary": {}},
-        {"run_id": "run-1", "tests": [], "summary": []},
-        {"run_id": "run-1", "tests": ["not-a-dict"], "summary": {}},
-        {
-            "run_id": "run-1",
-            "tests": [{"name": "test_demo", "duration": "1.0"}],
-            "summary": {},
-        },
-        {
-            "run_id": "run-1",
-            "tests": [{"name": "test_demo", "duration": True}],
-            "summary": {},
-        },
-    ],
-)
-def test_execute_rejects_results_the_ui_cannot_render(monkeypatch, tmp_path, payload):
-    results_path = tmp_path / "results.json"
-    results_path.write_text(json.dumps(payload), encoding="utf-8")
-    monkeypatch.setattr(
-        web.subprocess, "Popen", lambda *args, **kwargs: FakeProcess(returncode=0)
-    )
-    monkeypatch.setattr(web, "RESULTS_PATH", results_path)
-
-    manager = make_running_manager("run-1")
-    manager._execute(["python", "-m", "pytest"], "run-1")
-
-    state = manager.snapshot()
-    assert state["status"] == "passed"
+    assert state["status"] == "failed"
+    assert state["result_status"] == "invalid"
     assert state["results"] is None
     assert "结构化结果格式无效" in state["output"]
 
 
 def test_execute_handles_corrupt_results(monkeypatch, tmp_path):
-    results_path = tmp_path / "results.json"
-    results_path.write_text("{", encoding="utf-8")
-    monkeypatch.setattr(
-        web.subprocess, "Popen", lambda *args, **kwargs: FakeProcess(returncode=0)
-    )
-    monkeypatch.setattr(web, "RESULTS_PATH", results_path)
+    state = execute_with_results(monkeypatch, tmp_path, raw="{")
 
-    manager = make_running_manager("run-1")
-    manager._execute(["python", "-m", "pytest"], "run-1")
+    assert state["status"] == "failed"
+    assert state["result_status"] == "invalid"
+    assert state["results"] is None
+    assert "读取结构化结果失败" in state["output"]
 
-    state = manager.snapshot()
-    assert state["status"] == "passed"
+
+def test_execute_marks_undecodable_results_unreadable(monkeypatch, tmp_path):
+    state = execute_with_results(monkeypatch, tmp_path, raw=b"\xff\xfe\x00")
+
+    assert state["status"] == "failed"
+    assert state["result_status"] == "unreadable"
     assert state["results"] is None
     assert "读取结构化结果失败" in state["output"]
 
 
 def test_execute_reports_missing_results_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        web.subprocess, "Popen", lambda *args, **kwargs: FakeProcess(returncode=0)
-    )
-    monkeypatch.setattr(web, "RESULTS_PATH", tmp_path / "missing.json")
+    state = execute_with_results(monkeypatch, tmp_path)
 
-    manager = make_running_manager("run-1")
-    manager._execute(["python", "-m", "pytest"], "run-1")
-
-    state = manager.snapshot()
-    assert state["status"] == "passed"
+    assert state["status"] == "failed"
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "missing"
     assert state["results"] is None
     assert "未生成结构化结果文件" in state["output"]
 
 
 def test_execute_marks_nonzero_exit_as_failed(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch,
+        tmp_path,
+        payload=valid_payload(exit_status=1, outcomes=("failed",)),
+        returncode=1,
+    )
+
+    assert state["status"] == "failed"
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "valid"
+    assert state["returncode"] == 1
+    assert state["results"]["summary"]["failed"] == 1
+
+
+def test_execute_rejects_exit_status_mismatch(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch,
+        tmp_path,
+        payload=valid_payload(exit_status=1, outcomes=("failed",)),
+        returncode=0,
+    )
+
+    assert state["status"] == "failed"
+    assert state["result_status"] == "valid"
+    assert "不一致" in state["output"]
+
+
+def test_execute_rejects_failed_summary_even_with_zero_exit(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch,
+        tmp_path,
+        payload=valid_payload(exit_status=0, outcomes=("failed",)),
+        returncode=0,
+    )
+
+    assert state["status"] == "failed"
+    assert state["result_status"] == "valid"
+    assert "不判定为通过" in state["output"]
+
+
+def _mutated(mutator, **kwargs):
+    payload = valid_payload("run-1", **kwargs)
+    mutator(payload)
+    return payload
+
+
+INVALID_RESULT_CASES = {
+    "missing-finished-at": lambda: _mutated(lambda p: p.pop("finished_at")),
+    "empty-run-id": lambda: _mutated(lambda p: p.update(run_id="")),
+    "missing-summary-field": lambda: _mutated(lambda p: p["summary"].pop("skipped")),
+    "summary-total-mismatch": lambda: _mutated(lambda p: p["summary"].update(total=2)),
+    "test-count-mismatch": lambda: _mutated(
+        lambda p: p["tests"].append(make_result_test("tests/test_demo.py::test_extra"))
+    ),
+    "per-test-count-mismatch": lambda: _mutated(
+        lambda p: p["summary"].update(passed=2, failed=0),
+        exit_status=1,
+        outcomes=("passed", "failed"),
+    ),
+    "summary-duration-nan": lambda: _mutated(
+        lambda p: p["summary"].update(duration=float("nan"))
+    ),
+    "test-duration-infinity": lambda: _mutated(
+        lambda p: p["tests"][0].update(duration=float("inf"))
+    ),
+    "test-duration-negative": lambda: _mutated(
+        lambda p: p["tests"][0].update(duration=-0.1)
+    ),
+    "test-duration-oversized": lambda: _mutated(
+        lambda p: p["tests"][0].update(duration=10**400)
+    ),
+    "bool-summary-count": lambda: _mutated(lambda p: p["summary"].update(passed=True)),
+    "bool-exit-status": lambda: _mutated(lambda p: p.update(exit_status=True)),
+    "unknown-outcome": lambda: _mutated(
+        lambda p: p["tests"][0].update(outcome="error")
+    ),
+    "non-string-message": lambda: _mutated(
+        lambda p: p["tests"][0].update(message=None)
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "payload_factory",
+    INVALID_RESULT_CASES.values(),
+    ids=INVALID_RESULT_CASES.keys(),
+)
+def test_execute_rejects_invalid_structured_results(
+    monkeypatch, tmp_path, payload_factory
+):
+    state = execute_with_results(monkeypatch, tmp_path, payload=payload_factory())
+
+    assert state["status"] == "failed"
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "invalid"
+    assert state["results"] is None
+    assert "结构化结果格式无效" in state["output"]
+
+
+def test_execute_handles_process_start_failure(monkeypatch, tmp_path):
     results_path = tmp_path / "results.json"
-    results_path.write_text(
-        json.dumps(
-            {
-                "run_id": "run-1",
-                "summary": {"total": 1, "failed": 1},
-                "tests": [
-                    {
-                        "nodeid": "tests/test_demo.py::test_demo",
-                        "name": "test_demo",
-                        "outcome": "failed",
-                        "duration": 0.01,
-                        "message": "boom",
-                    }
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(
-        web.subprocess,
-        "Popen",
-        lambda *args, **kwargs: FakeProcess(returncode=1),
-    )
+    results_path.write_text(json.dumps(valid_payload("run-1")), encoding="utf-8")
+
+    def fail_to_start(*args, **kwargs):
+        raise OSError("pytest unavailable")
+
+    monkeypatch.setattr(web.subprocess, "Popen", fail_to_start)
     monkeypatch.setattr(web, "RESULTS_PATH", results_path)
 
     manager = make_running_manager("run-1")
@@ -626,20 +802,431 @@ def test_execute_marks_nonzero_exit_as_failed(monkeypatch, tmp_path):
 
     state = manager.snapshot()
     assert state["status"] == "failed"
+    assert state["execution_status"] == "start_failed"
+    assert state["result_status"] == "missing"
+    assert state["results"] is None
+    assert state["returncode"] == -1
+    assert "无法启动 pytest：pytest unavailable" in state["output"]
+    assert "pytest 未启动" in state["output"]
+
+
+def test_execute_marks_output_complete_on_clean_stdout(monkeypatch, tmp_path):
+    state = execute_with_process(
+        monkeypatch,
+        tmp_path,
+        FakeProcess(["line one\n"], returncode=0),
+        payload=valid_payload("run-1"),
+    )
+
+    assert state["status"] == "passed"
+    assert state["output_status"] == "complete"
+    assert "line one" in state["output"]
+
+
+def test_execute_marks_output_partial_when_stdout_read_fails(monkeypatch, tmp_path):
+    process = FakeProcess(returncode=0)
+    process.stdout = RaisingStdout(["line one\n"], OSError("pipe broken"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert state["output_status"] == "partial"
+    assert state["status"] == "failed"
+    assert "line one" in state["output"]
+    assert "读取测试输出时发生异常" in state["output"]
+
+
+def test_execute_still_passes_when_stdout_fails_but_results_valid(
+    monkeypatch, tmp_path
+):
+    process = FakeProcess(returncode=0)
+    process.stdout = RaisingStdout(["line one\n"], OSError("pipe broken"))
+
+    state = execute_with_process(
+        monkeypatch, tmp_path, process, payload=valid_payload("run-1")
+    )
+
+    assert state["output_status"] == "partial"
+    assert state["status"] == "passed"
+    assert state["execution_status"] == "completed"
+    assert state["result_status"] == "valid"
+    assert state["results"]["summary"]["passed"] == 1
+
+
+def test_execute_terminates_still_running_process_after_stdout_failure(
+    monkeypatch, tmp_path
+):
+    process = FakeProcess(returncode=1, running=True)
+    process.stdout = RaisingStdout(["line one\n"], OSError("pipe broken"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.terminated is True
+    assert process.killed is False
+    assert state["output_status"] == "partial"
+    assert state["execution_status"] == "completed"
     assert state["returncode"] == 1
-    assert state["results"]["summary"]["failed"] == 1
+    assert state["status"] == "failed"
+    assert "测试进程仍在运行" in state["output"]
 
 
-def test_execute_handles_process_start_failure(monkeypatch):
+def test_execute_does_not_pass_when_wait_raises(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"], returncode=0, wait_sequence=[OSError("no child process")]
+    )
+
+    state = execute_with_process(
+        monkeypatch, tmp_path, process, payload=valid_payload("run-1")
+    )
+
+    assert state["returncode"] is None
+    assert state["execution_status"] == "reap_failed"
+    assert state["status"] == "failed"
+    assert state["output_status"] == "complete"
+    assert "等待测试进程结束时发生异常" in state["output"]
+    assert "无法确认进程真实退出码" in state["output"]
+
+
+def test_execute_never_leaves_status_running_when_reclaim_raises(monkeypatch, tmp_path):
+    process = FakeProcess(returncode=0, running=True, poll_error=OSError("poll failed"))
+    process.stdout = RaisingStdout([], OSError("read failed"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert state["status"] == "failed"
+    assert state["status"] != "running"
+
+
+def test_execute_marks_output_failed_on_start_failure(monkeypatch, tmp_path):
     def fail_to_start(*args, **kwargs):
         raise OSError("pytest unavailable")
 
     monkeypatch.setattr(web.subprocess, "Popen", fail_to_start)
+    monkeypatch.setattr(web, "RESULTS_PATH", tmp_path / "results.json")
 
     manager = make_running_manager("run-1")
     manager._execute(["python", "-m", "pytest"], "run-1")
 
     state = manager.snapshot()
     assert state["status"] == "failed"
+    assert state["execution_status"] == "start_failed"
+    assert state["output_status"] == "failed"
     assert state["returncode"] == -1
-    assert "无法启动 pytest：pytest unavailable" in state["output"]
+
+
+def test_execute_kills_after_terminate_timeout(monkeypatch, tmp_path):
+    process = FakeProcess(
+        returncode=1,
+        running=True,
+        wait_sequence=[web.subprocess.TimeoutExpired("pytest", 10), 1],
+    )
+    process.stdout = RaisingStdout([], OSError("read failed"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.terminated is True
+    assert process.killed is True
+    assert state["returncode"] == 1
+    assert state["execution_status"] == "completed"
+    assert state["status"] == "failed"
+    assert "未在限时内结束" in state["output"]
+
+
+def test_execute_reaps_failed_when_kill_times_out(monkeypatch, tmp_path):
+    process = FakeProcess(
+        returncode=1,
+        running=True,
+        wait_sequence=[
+            web.subprocess.TimeoutExpired("pytest", 10),
+            web.subprocess.TimeoutExpired("pytest", 10),
+        ],
+    )
+    process.stdout = RaisingStdout([], OSError("read failed"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.killed is True
+    assert state["returncode"] is None
+    assert state["execution_status"] == "reap_failed"
+    assert state["status"] == "failed"
+    assert "仍无法回收" in state["output"]
+
+
+def test_execute_reaps_failed_when_kill_raises(monkeypatch, tmp_path):
+    process = FakeProcess(
+        returncode=1,
+        running=True,
+        kill_error=OSError("no such process"),
+        wait_sequence=[web.subprocess.TimeoutExpired("pytest", 10)],
+    )
+    process.stdout = RaisingStdout([], OSError("read failed"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.killed is True
+    assert state["returncode"] is None
+    assert state["execution_status"] == "reap_failed"
+    assert state["status"] == "failed"
+    assert "强制结束测试进程失败" in state["output"]
+
+
+def test_execute_reaps_failed_when_poll_raises(monkeypatch, tmp_path):
+    process = FakeProcess(returncode=0, poll_error=OSError("poll failed"))
+    process.stdout = RaisingStdout([], OSError("read failed"))
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert state["returncode"] is None
+    assert state["execution_status"] == "reap_failed"
+    assert state["status"] == "failed"
+    assert "查询测试进程状态时发生异常" in state["output"]
+
+
+def test_execute_marks_completed_when_wait_returns_real_exit_code(
+    monkeypatch, tmp_path
+):
+    state = execute_with_process(
+        monkeypatch, tmp_path, FakeProcess(["line one\n"], returncode=1)
+    )
+
+    assert state["execution_status"] == "completed"
+    assert state["returncode"] == 1
+    assert state["status"] == "failed"
+    assert state["status"] != "running"
+
+
+def test_execute_does_not_mark_completed_when_exit_code_unknown(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"], returncode=0, wait_sequence=[OSError("no child process")]
+    )
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert state["execution_status"] == "reap_failed"
+    assert state["returncode"] is None
+    assert state["status"] == "failed"
+    assert state["status"] != "running"
+
+
+def test_execute_drained_process_exits_normally(monkeypatch, tmp_path):
+    process = FakeProcess(["line one\n"], returncode=0)
+
+    state = execute_with_process(
+        monkeypatch, tmp_path, process, payload=valid_payload("run-1")
+    )
+
+    assert state["execution_status"] == "completed"
+    assert state["returncode"] == 0
+    assert state["status"] == "passed"
+    assert process.terminated is False
+    assert process.killed is False
+    assert process.wait_calls == [web._REAP_TIMEOUT]
+
+
+def test_execute_terminates_after_drained_grace_timeout(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"],
+        returncode=1,
+        wait_sequence=[web.subprocess.TimeoutExpired("pytest", 10), 1],
+    )
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.terminated is True
+    assert process.killed is False
+    assert state["execution_status"] == "completed"
+    assert state["returncode"] == 1
+    assert state["status"] == "failed"
+    assert len(process.wait_calls) == 2
+
+
+def test_execute_kills_after_terminate_timeout_when_drained(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"],
+        returncode=1,
+        wait_sequence=[
+            web.subprocess.TimeoutExpired("pytest", 10),
+            web.subprocess.TimeoutExpired("pytest", 10),
+            1,
+        ],
+    )
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.terminated is True
+    assert process.killed is True
+    assert state["execution_status"] == "completed"
+    assert state["returncode"] == 1
+    assert state["status"] == "failed"
+    assert len(process.wait_calls) == 3
+
+
+def test_execute_recovers_when_terminate_fails_but_process_exited(
+    monkeypatch, tmp_path
+):
+    process = FakeProcess(
+        ["line one\n"],
+        returncode=0,
+        terminate_error=OSError("no such process"),
+        wait_sequence=[web.subprocess.TimeoutExpired("pytest", 10)],
+    )
+
+    state = execute_with_process(
+        monkeypatch, tmp_path, process, payload=valid_payload("run-1")
+    )
+
+    assert process.terminated is True
+    assert process.killed is False
+    assert state["execution_status"] == "completed"
+    assert state["returncode"] == 0
+    assert state["status"] == "passed"
+    assert "终止测试进程失败" in state["output"]
+    assert len(process.wait_calls) == 1
+
+
+def test_execute_kills_when_terminate_fails_and_still_running(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"],
+        returncode=1,
+        running=True,
+        terminate_error=OSError("no such process"),
+        wait_sequence=[
+            web.subprocess.TimeoutExpired("pytest", 10),
+            1,
+        ],
+    )
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.terminated is True
+    assert process.killed is True
+    assert state["execution_status"] == "completed"
+    assert state["returncode"] == 1
+    assert state["status"] == "failed"
+    assert "终止测试进程失败" in state["output"]
+    assert len(process.wait_calls) == 2
+
+
+def test_execute_reaps_failed_when_terminate_and_kill_both_fail(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"],
+        returncode=1,
+        running=True,
+        terminate_error=OSError("no such process"),
+        kill_error=OSError("no such process"),
+        wait_sequence=[web.subprocess.TimeoutExpired("pytest", 10)],
+    )
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.killed is True
+    assert state["returncode"] is None
+    assert state["execution_status"] == "reap_failed"
+    assert state["status"] == "failed"
+    assert "终止测试进程失败" in state["output"]
+    assert "强制结束测试进程失败" in state["output"]
+    assert len(process.wait_calls) == 1
+
+
+def test_execute_reaps_failed_when_kill_wait_times_out(monkeypatch, tmp_path):
+    process = FakeProcess(
+        ["line one\n"],
+        returncode=1,
+        wait_sequence=[
+            web.subprocess.TimeoutExpired("pytest", 10),
+            web.subprocess.TimeoutExpired("pytest", 10),
+            web.subprocess.TimeoutExpired("pytest", 10),
+        ],
+    )
+
+    state = execute_with_process(monkeypatch, tmp_path, process)
+
+    assert process.killed is True
+    assert state["returncode"] is None
+    assert state["execution_status"] == "reap_failed"
+    assert state["status"] == "failed"
+    assert "仍无法回收" in state["output"]
+    assert len(process.wait_calls) == 3
+
+
+def test_execute_never_leaves_running_across_failure_paths(monkeypatch, tmp_path):
+    timeout = web.subprocess.TimeoutExpired("pytest", 10)
+    scenarios = [
+        FakeProcess(
+            ["line\n"], returncode=1, wait_sequence=[timeout, timeout, timeout]
+        ),
+        FakeProcess(
+            ["line\n"],
+            returncode=1,
+            running=True,
+            terminate_error=OSError("term"),
+            kill_error=OSError("kill"),
+            wait_sequence=[timeout],
+        ),
+        FakeProcess(["line\n"], returncode=0, wait_sequence=[OSError("wait")]),
+    ]
+
+    for process in scenarios:
+        state = execute_with_process(monkeypatch, tmp_path, process)
+        assert state["status"] == "failed"
+        assert state["status"] != "running"
+        assert state["execution_status"] != "start_failed"
+
+
+def test_execute_never_marks_completed_without_confirmed_exit_code(
+    monkeypatch, tmp_path
+):
+    timeout = web.subprocess.TimeoutExpired("pytest", 10)
+    scenarios = [
+        FakeProcess(
+            ["line\n"], returncode=1, wait_sequence=[timeout, timeout, timeout]
+        ),
+        FakeProcess(
+            ["line\n"],
+            returncode=1,
+            running=True,
+            terminate_error=OSError("term"),
+            kill_error=OSError("kill"),
+            wait_sequence=[timeout],
+        ),
+        FakeProcess(["line\n"], returncode=0, wait_sequence=[OSError("wait")]),
+    ]
+
+    for process in scenarios:
+        state = execute_with_process(monkeypatch, tmp_path, process)
+        assert state["returncode"] is None
+        assert state["execution_status"] == "reap_failed"
+        assert state["execution_status"] != "completed"
+
+
+def test_status_snapshot_exposes_frontend_fields():
+    state = RunManager().snapshot()
+
+    for field in (
+        "status",
+        "execution_status",
+        "result_status",
+        "output_status",
+        "returncode",
+        "run_id",
+        "suite",
+        "output",
+        "results",
+        "elapsed",
+    ):
+        assert field in state
+
+
+def test_frontend_declares_status_handling():
+    app_js = (web.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+
+    for fragment in (
+        "start_failed",
+        "reap_failed",
+        "退出码未知",
+        "日志采集不完整",
+        "execution_status",
+        "result_status",
+        "output_status",
+        "returncode",
+    ):
+        assert fragment in app_js, fragment
