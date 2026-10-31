@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>local-ai-test-center · 逆向学习指南</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080c18;
+    --bg-soft: #0d1426;
+    --surface: #111a30;
+    --surface-2: #17223d;
+    --surface-3: #1d2b4d;
+    --text: #e8edf8;
+    --muted: #97a6c4;
+    --faint: #6c7b99;
+    --border: rgba(148, 170, 220, 0.18);
+    --border-strong: rgba(148, 170, 220, 0.32);
+    --accent: #6ea0ff;
+    --accent-soft: rgba(110, 160, 255, 0.14);
+    --green: #3ddc97;
+    --green-soft: rgba(61, 220, 151, 0.13);
+    --amber: #ffc857;
+    --amber-soft: rgba(255, 200, 87, 0.13);
+    --red: #ff6b81;
+    --red-soft: rgba(255, 107, 129, 0.13);
+    --purple: #b99cff;
+    --code-bg: #070b15;
+    --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    --radius: 16px;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f3f6fc;
+    --bg-soft: #eaf0fb;
+    --surface: #ffffff;
+    --surface-2: #f5f8ff;
+    --surface-3: #e9f0ff;
+    --text: #15203a;
+    --muted: #536382;
+    --faint: #7b89a5;
+    --border: rgba(34, 60, 110, 0.14);
+    --border-strong: rgba(34, 60, 110, 0.26);
+    --accent: #2f6fe4;
+    --accent-soft: rgba(47, 111, 228, 0.1);
+    --green: #0d9b68;
+    --green-soft: rgba(13, 155, 104, 0.1);
+    --amber: #a87300;
+    --amber-soft: rgba(168, 115, 0, 0.1);
+    --red: #d13a52;
+    --red-soft: rgba(209, 58, 82, 0.1);
+    --purple: #7656d6;
+    --code-bg: #10182b;
+    --shadow: 0 18px 45px rgba(31, 55, 100, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(1100px 620px at 82% -12%, rgba(110, 160, 255, 0.16), transparent 62%),
+      radial-gradient(850px 520px at 8% 8%, rgba(61, 220, 151, 0.08), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+    font-size: 15px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, .mono { font-family: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace; }
+  code.inline {
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 0.9em;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 286px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 26px 20px 30px;
+    background: linear-gradient(180deg, rgba(12, 19, 36, 0.9), rgba(8, 12, 24, 0.96));
+    border-right: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+  }
+  html[data-theme="light"] .sidebar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(240, 245, 255, 0.98));
+  }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .brand-mark {
+    width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--green));
+    color: #07101f; font-weight: 800; font-size: 18px;
+    box-shadow: 0 8px 24px rgba(110, 160, 255, 0.28);
+  }
+  .brand h1 { font-size: 16px; line-height: 1.3; margin: 0; letter-spacing: 0.2px; }
+  .brand p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+  .side-section-label {
+    margin: 24px 8px 8px; font-size: 11px; letter-spacing: 1.6px;
+    color: var(--faint); text-transform: uppercase; font-weight: 700;
+  }
+  .nav { display: flex; flex-direction: column; gap: 3px; }
+  .nav-link {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: 9px;
+    color: var(--muted); font-size: 13.5px;
+    border: 1px solid transparent;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+  .nav-link:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+  .nav-link.active {
+    background: var(--accent-soft); color: var(--text);
+    border-color: rgba(110, 160, 255, 0.3);
+  }
+  .nav-link .nav-index {
+    width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    background: var(--surface-2); color: var(--faint);
+    font-size: 10.5px; font-weight: 700;
+  }
+  .nav-link.active .nav-index { background: var(--accent); color: #07101f; }
+  .side-progress {
+    margin-top: 22px; padding: 14px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--surface);
+  }
+  .side-progress-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--muted); }
+  .side-progress-head strong { color: var(--text); font-size: 16px; }
+  .progress-track { height: 7px; border-radius: 999px; background: var(--surface-3); margin-top: 9px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.35s ease; }
+  .side-note { margin-top: 18px; padding: 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: 11.5px; color: var(--muted); }
+  .main { min-width: 0; }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
+    padding: 13px 34px;
+    background: rgba(8, 12, 24, 0.76);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+  }
+  html[data-theme="light"] .topbar { background: rgba(243, 246, 252, 0.82); }
+  .topbar-title { font-size: 13px; color: var(--muted); }
+  .topbar-title strong { color: var(--text); font-weight: 600; }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .btn {
+    border: 1px solid var(--border-strong); background: var(--surface);
+    color: var(--text); border-radius: 9px; padding: 7px 12px;
+    font: inherit; font-size: 12.5px; cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  }
+  .btn:hover { background: var(--surface-2); border-color: var(--accent); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #07101f; font-weight: 700; }
+  .btn.ghost { background: transparent; }
+  .content { max-width: 1180px; margin: 0 auto; padding: 34px 34px 90px; }
+  .chapter { scroll-margin-top: 92px; margin-bottom: 54px; }
+  .chapter-kicker { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 6px; }
+  .chapter h2 { font-size: clamp(24px, 2.7vw, 34px); line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.4px; }
+  .chapter-lead { color: var(--muted); max-width: 900px; margin: 0 0 22px; font-size: 14.5px; }
+  .card {
+    background: linear-gradient(180deg, var(--surface), var(--bg-soft));
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; box-shadow: var(--shadow);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .stat { padding: 16px 18px; }
+  .stat .value { font-size: 30px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+  .stat .label { color: var(--muted); font-size: 12px; margin-top: 5px; }
+  .stat .sub { color: var(--faint); font-size: 11px; margin-top: 3px; }
+  .stat.accent .value { color: var(--accent); }
+  .stat.green .value { color: var(--green); }
+  .stat.amber .value { color: var(--amber); }
+  .stat.red .value { color: var(--red); }
+  .callout {
+    border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    background: var(--accent-soft); border-radius: 10px; padding: 13px 16px;
+    color: var(--muted); font-size: 13px;
+  }
+  .callout.green { border-left-color: var(--green); background: var(--green-soft); }
+  .callout.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+  .callout.red { border-left-color: var(--red); background: var(--red-soft); }
+  .callout strong { color: var(--text); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .chip.green { color: var(--green); border-color: rgba(61, 220, 151, 0.35); background: var(--green-soft); }
+  .chip.amber { color: var(--amber); border-color: rgba(255, 200, 87, 0.35); background: var(--amber-soft); }
+  .chip.red { color: var(--red); border-color: rgba(255, 107, 129, 0.35); background: var(--red-soft); }
+  .chip.blue { color: var(--accent); border-color: rgba(110, 160, 255, 0.35); background: var(--accent-soft); }
+  .chip.purple { color: var(--purple); border-color: rgba(185, 156, 255, 0.35); background: rgba(185, 156, 255, 0.1); }
+  .section-title { font-size: 18px; margin: 28px 0 12px; letter-spacing: -0.2px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mono-path { font-family: Consolas, "Cascadia Code", monospace; font-size: 11.5px; color: var(--accent); overflow-wrap: anywhere; }
+
+  /* Architecture flow */
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr 56px 1fr 56px 1fr;
+    align-items: stretch;
+    gap: 0;
+    margin-top: 8px;
+  }
+  .flow-col { display: flex; flex-direction: column; gap: 12px; }
+  .flow-node {
+    border: 1px solid var(--border); border-radius: 13px;
+    background: var(--surface); padding: 14px 15px;
+    position: relative;
+  }
+  .flow-node h4 { margin: 0 0 4px; font-size: 14px; }
+  .flow-node p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .flow-node .node-tag { font-size: 10.5px; color: var(--faint); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 5px; }
+  .flow-arrow {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--faint); font-size: 20px; position: relative;
+  }
+  .flow-arrow span {
+    font-size: 9.5px; color: var(--faint); position: absolute;
+    top: calc(50% + 18px); white-space: nowrap; letter-spacing: 0.3px;
+  }
+  .flow-return {
+    margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 11px;
+    color: var(--muted); font-size: 12px; background: var(--surface-2);
+  }
+  .flow-return strong { color: var(--text); }
+
+  /* Module cards */
+  .module-card h3 { margin: 0 0 4px; font-size: 15.5px; }
+  .module-card .file { margin-bottom: 9px; }
+  .module-card p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .module-card .remove { font-size: 11.5px; color: var(--amber); border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 10px; }
+
+  /* Lifecycle */
+  .stepper { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .step {
+    appearance: none; border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); border-radius: 12px; padding: 10px 6px;
+    cursor: pointer; font: inherit; text-align: center;
+    transition: all 0.16s ease;
+  }
+  .step:hover { border-color: var(--accent); color: var(--text); }
+  .step.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); box-shadow: 0 0 0 1px rgba(110, 160, 255, 0.25) inset; }
+  .step .num {
+    width: 24px; height: 24px; margin: 0 auto 5px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--surface-3);
+    font-size: 11px; font-weight: 800; color: var(--faint);
+  }
+  .step.active .num { background: var(--accent); color: #07101f; }
+  .step .step-label { font-size: 10.5px; line-height: 1.35; display: block; }
+  .step-detail { min-height: 150px; }
+  .step-detail h3 { margin: 0 0 6px; font-size: 19px; }
+  .step-detail .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .detail-box { border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; background: var(--surface-2); }
+  .detail-box .k { font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 3px; }
+  .detail-box .v { font-size: 12.5px; color: var(--muted); }
+  .detail-box .v strong { color: var(--text); }
+
+  /* Code */
+  .code-block { margin: 12px 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--code-bg); }
+  .code-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 7px 12px; background: rgba(255, 255, 255, 0.035);
+    border-bottom: 1px solid var(--border); color: var(--faint); font-size: 11px;
+  }
+  .code-head .dots { display: flex; gap: 5px; }
+  .code-head .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); opacity: 0.5; }
+  pre { margin: 0; padding: 14px 16px; overflow-x: auto; color: #d7e2f7; font-size: 12px; line-height: 1.65; }
+  html[data-theme="light"] pre { color: #dce6ff; }
+  pre .c { color: #7f93b8; }
+  pre .k { color: #ff9bb0; }
+  pre .s { color: #9be7b8; }
+  pre .n { color: #ffd479; }
+  pre .f { color: #8fc2ff; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; min-width: 900px; font-size: 12.5px; }
+  th {
+    text-align: left; font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--faint); background: var(--surface-2); padding: 11px 12px;
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1;
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(110, 160, 255, 0.045); }
+  td strong { color: var(--text); font-weight: 600; }
+  td code { font-size: 11px; color: var(--text); overflow-wrap: anywhere; }
+  .num-cell { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 700; }
+
+  /* Filters */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .filter-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 12px;
+  }
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #07101f; font-weight: 700; }
+  .search {
+    margin-left: auto; min-width: 220px; flex: 1 1 220px; max-width: 320px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 9px; padding: 7px 11px; font: inherit; font-size: 12px;
+  }
+  .search:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .visible-count { color: var(--faint); font-size: 11.5px; padding-left: 4px; }
+
+  /* Exception tree */
+  .tree { list-style: none; margin: 0; padding-left: 0; }
+  .tree ul { list-style: none; margin: 6px 0 0; padding-left: 22px; border-left: 1px dashed var(--border-strong); }
+  .tree li { margin: 7px 0; position: relative; }
+  .tree li::before { content: ""; position: absolute; left: -22px; top: 15px; width: 14px; border-top: 1px dashed var(--border-strong); }
+  .tree > li::before { display: none; }
+  .tree-node { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; }
+  .tree-node .desc { color: var(--faint); font-size: 11px; }
+
+  /* Status lab */
+  .lab-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 18px; }
+  .lab-controls { display: flex; flex-direction: column; gap: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+  .field select, .field input {
+    width: 100%; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 12px;
+  }
+  .field select:focus, .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .lab-output { display: flex; flex-direction: column; gap: 10px; }
+  .output-box { border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px; background: var(--surface-2); }
+  .output-box .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--faint); margin-bottom: 5px; }
+  .output-box .v { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+  .output-box.warn { border-left: 3px solid var(--amber); }
+  .output-box.toast { border-left: 3px solid var(--red); }
+  .verdict { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+  .verdict.ok { color: var(--green); background: var(--green-soft); border: 1px solid rgba(61, 220, 151, 0.3); }
+  .verdict.bad { color: var(--red); background: var(--red-soft); border: 1px solid rgba(255, 107, 129, 0.3); }
+  .verdict.gray { color: var(--muted); background: var(--surface-3); border: 1px solid var(--border); }
+  .conditions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin-top: 10px; }
+  .condition { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }
+  .condition .mark { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; flex: 0 0 auto; }
+  .condition.pass .mark { background: var(--green-soft); color: var(--green); }
+  .condition.fail .mark { background: var(--red-soft); color: var(--red); }
+
+  /* Details */
+  details.acc { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin: 10px 0; overflow: hidden; }
+  details.acc summary {
+    cursor: pointer; padding: 13px 16px; font-weight: 600; font-size: 13.5px;
+    list-style: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  details.acc summary::-webkit-details-marker { display: none; }
+  details.acc summary::before { content: "+"; color: var(--accent); font-weight: 800; width: 16px; }
+  details.acc[open] summary::before { content: "−"; }
+  details.acc summary:hover { background: var(--surface-2); }
+  details.acc .acc-body { padding: 0 16px 16px 42px; border-top: 1px solid var(--border); padding-top: 14px; }
+  details.acc .acc-body p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
+  details.acc .acc-body ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+
+  /* Common errors */
+  .error-row td:first-child { color: var(--text); font-weight: 600; width: 180px; }
+  .tag-real { color: var(--green); }
+  .tag-sim { color: var(--purple); }
+
+  /* Progress */
+  .progress-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .progress-item {
+    display: flex; gap: 11px; align-items: flex-start;
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    background: var(--surface); cursor: pointer;
+  }
+  .progress-item:hover { border-color: var(--accent); }
+  .progress-item input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; flex: 0 0 auto; }
+  .progress-item .pi-title { font-size: 13px; color: var(--text); font-weight: 600; }
+  .progress-item .pi-sub { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+  .progress-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .progress-big { font-size: 36px; font-weight: 800; letter-spacing: -1.5px; color: var(--accent); line-height: 1; }
+  .path-list { counter-reset: path; list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 9px; }
+  .path-list li { counter-increment: path; display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+  .path-list li::before {
+    content: counter(path); width: 25px; height: 25px; flex: 0 0 auto;
+    display: grid; place-items: center; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 800;
+  }
+  .path-list .pt { font-size: 13px; font-weight: 600; color: var(--text); }
+  .path-list .pd { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  footer { color: var(--faint); font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 30px; }
+  .kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-size: 10.5px; background: var(--surface-2); }
+
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .side-note, .side-progress { display: none; }
+    .flow { grid-template-columns: 1fr; }
+    .flow-arrow { transform: rotate(90deg); height: 34px; }
+    .flow-arrow span { transform: rotate(-90deg); top: 50%; left: 60%; }
+    .grid-4, .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .lab-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .content { padding: 24px 16px 70px; }
+    .topbar { padding: 11px 16px; }
+    .nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2, .grid-3, .grid-4, .progress-grid { grid-template-columns: 1fr; }
+    .conditions { grid-template-columns: 1fr; }
+    .step-detail .detail-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">L</div>
+      <div>
+        <h1>local-ai-test-center</h1>
+        <p>逆向学习 · 测试工程 · 架构判断</p>
+      </div>
+    </div>
+    <div class="side-section-label">目录</div>
+    <nav class="nav" id="nav">
+      <a class="nav-link active" href="#overview" data-target="overview"><span class="nav-index">01</span>项目概览</a>
+      <a class="nav-link" href="#architecture" data-target="architecture"><span class="nav-index">02</span>真实架构</a>
+      <a class="nav-link" href="#lifecycle" data-target="lifecycle"><span class="nav-index">03</span>运行生命周期</a>
+      <a class="nav-link" href="#modules" data-target="modules"><span class="nav-index">04</span>模块职责</a>
+      <a class="nav-link" href="#tests" data-target="tests"><span class="nav-index">05</span>测试版图</a>
+      <a class="nav-link" href="#matrix" data-target="matrix"><span class="nav-index">06</span>测试矩阵</a>
+      <a class="nav-link" href="#exceptions" data-target="exceptions"><span class="nav-index">07</span>异常传播</a>
+      <a class="nav-link" href="#mockreal" data-target="mockreal"><span class="nav-index">08</span>Mock 与真实</a>
+      <a class="nav-link" href="#statuslab" data-target="statuslab"><span class="nav-index">09</span>状态实验室</a>
+      <a class="nav-link" href="#pr" data-target="pr"><span class="nav-index">10</span>PR 审查</a>
+      <a class="nav-link" href="#errors" data-target="errors"><span class="nav-index">11</span>常见错误</a>
+      <a class="nav-link" href="#path" data-target="path"><span class="nav-index">12</span>学习路径</a>
+      <a class="nav-link" href="#progress" data-target="progress"><span class="nav-index">13</span>学习进度</a>
+    </nav>
+    <div class="side-progress">
+      <div class="side-progress-head"><span>学习进度</span><strong id="side-percent">0%</strong></div>
+      <div class="progress-track"><div class="progress-fill" id="side-fill"></div></div>
+      <div class="small muted" style="margin-top:8px" id="side-progress-text">完成 0 / 8 项</div>
+    </div>
+    <div class="side-note">
+      基线：<span class="mono">b24f358</span><br>
+      164 项测试 · 155 passed · 9 skipped<br>
+      所有结论以仓库实际代码为准。
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-title">逆向工程学习指南 · <strong>不是项目宣传页</strong></div>
+      <div class="top-actions">
+        <button class="btn ghost" id="reset-progress" type="button">重置进度</button>
+        <button class="btn" id="theme-toggle" type="button">切换浅色</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="callout amber">
+        <strong>版本提示（2026-10-30）：</strong>本页教学基线为 <span class="mono">b24f358</span>（164 项 / 155 passed）。随后已落地 Top 3 优化：结果 schema 增加 <span class="mono">error</span> 与 <span class="mono">collection_errors</span>，刷新页面恢复轮询，CI 强制 DOM 回归。优化后为 <strong>169 项 / 160 passed / 9 skipped</strong>。差异见 <a href="./OPTIMIZATION_CHANGELOG.md">OPTIMIZATION_CHANGELOG.md</a>。
+      </div>
+
+      <!-- 01 -->
+      <section class="chapter" id="overview">
+        <div class="chapter-kicker">01 · Overview</div>
+        <h2>先看清项目真正长什么样</h2>
+        <p class="chapter-lead">
+          这个项目不是“一个会调用 Ollama 的脚本”，而是三层结构：<strong>纯函数与客户端</strong>负责请求和校验，
+          <strong>pytest 插件</strong>负责把测试结果写成结构化 JSON，<strong>本地 Web 控制台</strong>负责启动子进程、读取结果并展示状态。
+          先记住这个分层，后面的调用链和异常路径才不会混在一起。
+        </p>
+        <div class="grid-4">
+          <div class="card stat accent"><div class="value">164</div><div class="label">pytest 收集项</div><div class="sub">当前 HEAD 实测</div></div>
+          <div class="card stat green"><div class="value">155</div><div class="label">通过</div><div class="sub">离线，无真实 API</div></div>
+          <div class="card stat amber"><div class="value">9</div><div class="label">跳过</div><div class="sub">未启用 --run-api</div></div>
+          <div class="card stat red"><div class="value">0</div><div class="label">全自动 E2E</div><div class="sub">最接近的是 DOM 集成</div></div>
+        </div>
+        <div class="grid-2" style="margin-top:16px">
+          <div class="card">
+            <h3 class="section-title" style="margin-top:0">三个入口，三条路径</h3>
+            <table style="min-width:0">
+              <thead><tr><th>入口</th><th>启动方式</th><th>最终产物</th></tr></thead>
+              <tbody>
+                <tr><td><strong>CLI / pytest</strong></td><td><code>python -m pytest</code></td><td>终端输出 + <code>reports/report.html</code>；可选 <code>--results-json</code></td></tr>
+                <tr><td><strong>Web 控制台</strong></td><td><code>python -m app.web</code></td><td>子进程运行 pytest + <code>reports/web-results.json</code> + <code>reports/web-report.html</code></td></tr>
+                <tr><td><strong>环境诊断</strong></td><td><code>python -m app.doctor</code></td><td>配置、模型清单、连通性检查；无自动化测试覆盖</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3 class="section-title" style="margin-top:0">三个必须先纠正的认知</h3>
+            <p><span class="chip red">误解 1</span> 项目里没有 <code>ResponseParser</code>、<code>ResponseEvaluator</code>、<code>HTMLReport</code> 这三个类。对应职责分别落在 <code>app/client.py</code>、<code>app/validation.py</code>、<code>pytest-html</code> + <code>app/result_plugin.py</code>。</p>
+            <p><span class="chip red">误解 2</span> Web 控制台不直接调用 pytest 函数。它用 <code>subprocess.Popen</code> 启动新进程，靠命令行参数、环境变量和结果文件通信。</p>
+            <p><span class="chip red">误解 3</span> 真实 API 测试默认根本不会跑。9 个 skip 就是证据；README 里的真实模型结果只能作为手工验证记录，不能当作 CI 覆盖。</p>
+          </div>
+        </div>
+        <div class="callout" style="margin-top:16px">
+          <strong>阅读顺序建议：</strong>先读 <a href="#architecture">真实架构</a> 建立全局图，再读 <a href="#lifecycle">运行生命周期</a> 跟一次完整运行，然后进入 <a href="#matrix">测试矩阵</a> 看覆盖与缺口。不要从 677 行的 <code>web.py</code> 第一行开始硬读。
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section class="chapter" id="architecture">
+        <div class="chapter-kicker">02 · Architecture</div>
+        <h2>真实调用链：浏览器、Web 进程、pytest 子进程</h2>
+        <p class="chapter-lead">
+          关键边界是“进程边界”。<code>app/web.py</code> 和 pytest 不在同一个进程里，所以它们之间没有对象引用，只有三种契约：命令行参数、环境变量、文件。
+        </p>
+        <div class="card">
+          <div class="flow">
+            <div class="flow-col">
+              <div class="flow-node">
+                <div class="node-tag">Browser</div>
+                <h4>Web 控制台前端</h4>
+                <p><span class="mono-path">web/index.html · web/app.js</span></p>
+                <p>用户选择 suite / model / case，POST <code>/api/run</code>；之后每 700ms 轮询 <code>/api/status</code>，用 <code>textContent</code> 渲染。</p>
+              </div>
+              <div class="flow-node">
+                <div class="node-tag">HTTP</div>
+                <h4>本地回环</h4>
+                <p><span class="mono-path">127.0.0.1:8765</span></p>
+                <p>Host / Origin 校验；请求体上限 16KB；只允许 JSON。</p>
+              </div>
+            </div>
+            <div class="flow-arrow">→<span>POST / 轮询</span></div>
+            <div class="flow-col">
+              <div class="flow-node">
+                <div class="node-tag">Python process A</div>
+                <h4>Web 控制台</h4>
+                <p><span class="mono-path">app/web.py</span></p>
+                <p><code>build_pytest_command</code> 构造参数；<code>RunManager.start</code> 启动 worker；<code>_execute</code> 读输出、回收进程、加载结果。</p>
+              </div>
+              <div class="flow-node">
+                <div class="node-tag">State</div>
+                <h4>RunManager 状态快照</h4>
+                <p><code>status</code> / <code>execution_status</code> / <code>result_status</code> / <code>output_status</code> / <code>returncode</code> / <code>results</code></p>
+              </div>
+            </div>
+            <div class="flow-arrow">→<span>Popen + env</span></div>
+            <div class="flow-col">
+              <div class="flow-node">
+                <div class="node-tag">Python process B</div>
+                <h4>pytest 子进程</h4>
+                <p><span class="mono-path">python -m pytest ...</span></p>
+                <p>加载 <code>tests/conftest.py</code>，按 suite 选择用例；真实 API 时通过 <code>OllamaClient</code> 请求 <code>/api/chat</code>。</p>
+              </div>
+              <div class="flow-node">
+                <div class="node-tag">Plugin</div>
+                <h4>ResultCollector</h4>
+                <p><span class="mono-path">app/result_plugin.py</span></p>
+                <p>聚合 setup / call / teardown 三次 report，<code>sessionfinish</code> 原子写入 <code>web-results.json</code>。</p>
+              </div>
+            </div>
+          </div>
+          <div class="flow-return">
+            <span>文件与轮询回传</span>
+            <strong>web-results.json → _load_results → /api/status → renderRun → DOM</strong>
+            <span>（结果文件是跨进程唯一的数据载体）</span>
+          </div>
+        </div>
+
+        <h3 class="section-title">三条契约，三种漂移风险</h3>
+        <div class="grid-3">
+          <div class="card">
+            <span class="chip blue">契约 A</span>
+            <h3 style="font-size:15px;margin:8px 0 4px">命令行参数</h3>
+            <p class="small muted"><code>build_pytest_command</code> 生成数组，<code>Popen</code> 不经过 shell。参数名、顺序、值的类型必须和 <code>tests/conftest.py</code> 的 <code>pytest_addoption</code> 一致。</p>
+            <p class="small" style="color:var(--amber)">漂移后果：pytest 报“unrecognized arguments”，web 只能看到退出码 4。</p>
+          </div>
+          <div class="card">
+            <span class="chip blue">契约 B</span>
+            <h3 style="font-size:15px;margin:8px 0 4px">环境变量</h3>
+            <p class="small muted"><code>LATC_RUN_ID</code> 由 <code>RunManager.start</code> 生成并注入；插件在 <code>sessionfinish</code> 读取并写入结果。还有 <code>PYTHONUTF8=1</code>。</p>
+            <p class="small" style="color:var(--amber)">漂移后果：run_id 为空或不匹配，结果被判 stale / invalid。</p>
+          </div>
+          <div class="card">
+            <span class="chip blue">契约 C</span>
+            <h3 style="font-size:15px;margin:8px 0 4px">结果 JSON</h3>
+            <p class="small muted">字段：<code>run_id</code>、<code>finished_at</code>、<code>exit_status</code>、<code>summary</code>、<code>tests</code>。web 用 <code>_results_validation_error</code> 做完整校验。</p>
+            <p class="small" style="color:var(--amber)">漂移后果：页面显示“结果格式无效”，整轮运行不可信。</p>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head"><span><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span> app/web.py · 通过条件</span><span>6 个证据同时成立</span></div>
+<pre><span class="c"># 任何一条不成立，status 都是 failed</span>
+passed = (
+    execution_status == <span class="s">"completed"</span>
+    <span class="k">and</span> returncode == <span class="n">0</span>
+    <span class="k">and</span> result_status == <span class="s">"valid"</span>
+    <span class="k">and</span> results <span class="k">is not</span> <span class="k">None</span>
+    <span class="k">and</span> results[<span class="s">"summary"</span>][<span class="s">"failed"</span>] == <span class="n">0</span>
+    <span class="k">and</span> results[<span class="s">"exit_status"</span>] == returncode
+)</pre>
+        </div>
+        <div class="callout amber">
+          <strong>为什么不能只看 returncode：</strong>退出码 0 只说明 pytest 进程正常结束；它不能证明结果文件属于本次运行、不能证明没有 failed 明细、也不能证明 exit_status 没有被旧文件污染。六条件是“进程 + 文件 + 内容”的交叉验证。
+        </div>
+      </section>
+
+      <!-- 03 -->
+      <section class="chapter" id="lifecycle">
+        <div class="chapter-kicker">03 · Lifecycle</div>
+        <h2>一次网页运行，到底发生了什么</h2>
+        <p class="chapter-lead">点击 8 个步骤，查看每一步的输入、输出、代码位置和失败表现。重点是：任何一步失败，最后都不能留下“running”假象。</p>
+        <div class="stepper" id="stepper">
+          <button class="step active" type="button" data-step="0"><span class="num">1</span><span class="step-label">提交表单</span></button>
+          <button class="step" type="button" data-step="1"><span class="num">2</span><span class="step-label">HTTP 校验</span></button>
+          <button class="step" type="button" data-step="2"><span class="num">3</span><span class="step-label">构造命令</span></button>
+          <button class="step" type="button" data-step="3"><span class="num">4</span><span class="step-label">启动 worker</span></button>
+          <button class="step" type="button" data-step="4"><span class="num">5</span><span class="step-label">Popen 子进程</span></button>
+          <button class="step" type="button" data-step="5"><span class="num">6</span><span class="step-label">pytest 收集</span></button>
+          <button class="step" type="button" data-step="6"><span class="num">7</span><span class="step-label">加载结果</span></button>
+          <button class="step" type="button" data-step="7"><span class="num">8</span><span class="step-label">终态与轮询</span></button>
+        </div>
+        <div class="card step-detail" id="step-detail"></div>
+
+        <h3 class="section-title">状态机：running 是唯一不能停住的状态</h3>
+        <div class="grid-2">
+          <div class="card">
+            <div class="code-block" style="margin-top:0">
+              <div class="code-head"><span>RunManager 终态计算（app/web.py）</span><span>finally 块保证执行</span></div>
+<pre>passed = (
+    execution_status == <span class="s">"completed"</span>
+    <span class="k">and</span> returncode == <span class="n">0</span>
+    <span class="k">and</span> result_status == <span class="s">"valid"</span>
+    <span class="k">and</span> results <span class="k">is not</span> <span class="k">None</span>
+    <span class="k">and</span> results[<span class="s">"summary"</span>][<span class="s">"failed"</span>] == <span class="n">0</span>
+    <span class="k">and</span> results[<span class="s">"exit_status"</span>] == returncode
+)
+<span class="k">with</span> self._lock:
+    self._state[<span class="s">"status"</span>] = <span class="s">"passed"</span> <span class="k">if</span> passed <span class="k">else</span> <span class="s">"failed"</span></pre>
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;font-size:15px">四个状态字段分别回答什么</h3>
+            <table style="min-width:0">
+              <tbody>
+                <tr><td><code>execution_status</code></td><td>进程有没有正常启动并结束？<br><span class="small muted">completed / start_failed / reap_failed</span></td></tr>
+                <tr><td><code>result_status</code></td><td>结果文件能不能用？<br><span class="small muted">valid / missing / unreadable / invalid / stale</span></td></tr>
+                <tr><td><code>output_status</code></td><td>控制台日志采集完整吗？<br><span class="small muted">complete / partial / failed</span></td></tr>
+                <tr><td><code>status</code></td><td>综合结论：passed / failed / running / idle</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="callout red" style="margin-top:14px">
+          <strong>已知缺陷：</strong><code>RunManager.start</code> 调用 <code>thread.start()</code> 时没有异常处理。如果线程启动失败，状态会停在 <code>running</code>，直到进程重启。修复建议见 <code>PR_REVIEW_CASEBOOK.md</code> 案例 3。
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section class="chapter" id="modules">
+        <div class="chapter-kicker">04 · Modules</div>
+        <h2>每个模块只做一件事，但边界要看清</h2>
+        <p class="chapter-lead">下面 8 个模块按“底层依赖 → 业务 → 编排 → 入口”排列。每张卡都写了“删除它会发生什么”，这是理解职责最快的方式。</p>
+        <div class="grid-3">
+          <div class="card module-card">
+            <h3>app/errors.py</h3>
+            <div class="file mono-path">ConfigError · OllamaError 家族</div>
+            <p>定义配置错误和 Ollama 错误的类型层级。所有网络/解析异常最终都翻译成这里的具体子类。</p>
+            <p><span class="chip">关键</span> <code>OllamaHTTPError</code>、<code>OllamaResponseError</code> 让调用方可以分别处理。</p>
+            <div class="remove">删除后果：调用方只能捕获 <code>Exception</code>，错误分类和 UI 提示全部退化。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/config.py</h3>
+            <div class="file mono-path">Settings · load_config · read_json_data</div>
+            <p>读取 <code>config.json</code>，校验字段类型/范围，解析用例路径；frozen dataclass 防止运行时被改。</p>
+            <p><span class="chip">关键</span> 拒绝 bool / NaN / Inf / 非正数；相对路径按项目根解析。</p>
+            <div class="remove">删除后果：任何配置错误都会在更深层以 <code>KeyError</code>/<code>TypeError</code> 爆开。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/client.py</h3>
+            <div class="file mono-path">OllamaClient · check_response · extract_answer</div>
+            <p>唯一发 HTTP 的地方。<code>trust_env=False</code> 绕过系统代理；把 requests 异常翻译成项目异常；校验 200 + JSON + message.content。</p>
+            <p><span class="chip">关键</span> <code>send_prompt(..., response_format="json")</code> 只加 <code>format</code> 字段。</p>
+            <div class="remove">删除后果：没有统一超时、代理绕过和错误翻译，每个调用点都要重写。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/validation.py</h3>
+            <div class="file mono-path">validate_answer · validate_rule</div>
+            <p>纯函数：<code>contains_any</code>、<code>contains_all</code>、<code>regex</code>、<code>json_object</code>。返回失败原因列表，不抛业务异常。</p>
+            <p><span class="chip green">优点</span> 无 I/O、无网络，最容易做边界测试。</p>
+            <div class="remove">删除后果：质量判断散落在测试里，规则无法复用，失败原因不统一。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/cases.py</h3>
+            <div class="file mono-path">PromptCase · load_test_cases</div>
+            <p>把用例 JSON 变成 frozen dataclass；校验非空、id 唯一、prompt/rules 合法；prompt 会 strip。</p>
+            <p><span class="chip amber">注意</span> id 没有 strip；重复 id 只在 strip 前比较。</p>
+            <div class="remove">删除后果：参数化 fixture 直接拿到原始 dict，规则形状错误会在运行期才炸。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/result_plugin.py</h3>
+            <div class="file mono-path">ResultCollector · pytest_sessionfinish</div>
+            <p>pytest 插件：按 nodeid 聚合 setup/call/teardown，累计 duration，写 <code>run_id</code>、<code>exit_status</code>、summary、tests；原子写文件。</p>
+            <p><span class="chip amber">注意</span> setup/teardown 失败被折叠为 <code>failed</code>，没有 <code>error</code> 枚举。</p>
+            <div class="remove">删除后果：web 只能解析终端文本，无法可靠展示逐项结果。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/web.py</h3>
+            <div class="file mono-path">build_pytest_command · RunManager · ConsoleServer</div>
+            <p>项目最大模块（677 行）：命令校验、进程编排、结果校验、HTTP 服务、安全头。用 <code>ThreadingHTTPServer</code> 支持轮询。</p>
+            <p><span class="chip red">风险</span> 职责过多；<code>test_web.py</code> 已 1232 行。</p>
+            <div class="remove">删除后果：只剩 CLI，失去可视化；但 pytest 本身仍可独立运行。</div>
+          </div>
+          <div class="card module-card">
+            <h3>app/doctor.py</h3>
+            <div class="file mono-path">环境诊断 CLI</div>
+            <p>加载配置、检查用例文件、请求 <code>/api/tags</code>，输出模型清单和连通性。捕获 ConfigError / OllamaError。</p>
+            <p><span class="chip red">缺口</span> 当前分支没有 <code>test_doctor.py</code>。</p>
+            <div class="remove">删除后果：环境问题只能靠手工 curl / 启动 web 才发现。</div>
+          </div>
+          <div class="card module-card">
+            <h3>tests/conftest.py</h3>
+            <div class="file mono-path">--run-api · api_case · api_response_cache</div>
+            <p>注册 CLI 选项，按 marker/case-id 选择或跳过；每个 case 只请求一次模型，三个测试共享同一个 Response。</p>
+            <p><span class="chip">关键</span> <code>json_object</code> 规则自动传 <code>response_format="json"</code>。</p>
+            <div class="remove">删除后果：真实 API 测试无法共享请求，成本和波动都会上升。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 -->
+      <section class="chapter" id="tests">
+        <div class="chapter-kicker">05 · Test Map</div>
+        <h2>测试版图：数量、层次、真假</h2>
+        <p class="chapter-lead">总数 164，但不是所有测试都在同一层。把“Mock 单元”“真实 pytest 集成”“真实浏览器集成”“真实模型集成”分开看，才不会误以为覆盖很全面。</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="section-title" style="margin-top:0">按文件分布</h3>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_web.py</span><strong class="num-cell">88</strong></div><div class="progress-track"><div class="progress-fill" style="width:53.7%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_config.py</span><strong class="num-cell">17</strong></div><div class="progress-track"><div class="progress-fill" style="width:10.4%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_validation.py</span><strong class="num-cell">16</strong></div><div class="progress-track"><div class="progress-fill" style="width:9.8%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_response.py</span><strong class="num-cell">13</strong></div><div class="progress-track"><div class="progress-fill" style="width:7.9%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_result_plugin.py</span><strong class="num-cell">10</strong></div><div class="progress-track"><div class="progress-fill" style="width:6.1%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_api.py</span><strong class="num-cell">9</strong></div><div class="progress-track"><div class="progress-fill" style="width:5.5%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_client.py</span><strong class="num-cell">7</strong></div><div class="progress-track"><div class="progress-fill" style="width:4.3%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_errors.py</span><strong class="num-cell">3</strong></div><div class="progress-track"><div class="progress-fill" style="width:1.8%"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px"><span>test_frontend_dom.py</span><strong class="num-cell">1</strong></div><div class="progress-track"><div class="progress-fill" style="width:0.6%"></div></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="section-title" style="margin-top:0">按层次分类</h3>
+            <table style="min-width:0">
+              <thead><tr><th>层次</th><th>代表</th><th>真实外部组件</th></tr></thead>
+              <tbody>
+                <tr><td><span class="chip green">Unit</span></td><td>client / config / response / validation / errors；web 的命令构建</td><td>无，全 Mock/Fake</td></tr>
+                <tr><td><span class="chip blue">Integration</span></td><td>web 的真实 socket HTTP；result_plugin 的真实 pytest；frontend_dom 的真实浏览器；api 的真实 Ollama</td><td>有，但范围受控</td></tr>
+                <tr><td><span class="chip red">E2E</span></td><td><strong>当前没有全自动 E2E</strong></td><td>需要浏览器 + web + pytest + 模型全链路</td></tr>
+              </tbody>
+            </table>
+            <div class="callout amber" style="margin-top:12px">
+              <code>test_web.py</code> 被标记为 <code>unit</code>，但它包含真实 HTTP server socket，严格说是混合层次。标记反映“无需外部服务”，不是“纯单元”。
+            </div>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:16px">
+          <div class="card"><span class="chip green">最强</span><h3 style="font-size:15px;margin:8px 0 4px">FakeProcess 编排</h3><p class="small muted">用 <code>wait_sequence</code>、<code>running</code>、<code>poll_error</code>、<code>terminate_error</code>、<code>kill_error</code> 精确走每条回收路径，比 Mock 更可读、断言更具体。</p></div>
+          <div class="card"><span class="chip blue">最真实</span><h3 style="font-size:15px;margin:8px 0 4px">pytester 插件测试</h3><p class="small muted">在临时目录真实启动 pytest，验证 setup/call/teardown 聚合、UTF-8、空会话、耗时累加。这是插件行为，不是 mock。</p></div>
+          <div class="card"><span class="chip amber">最易被高估</span><h3 style="font-size:15px;margin:8px 0 4px">真实 DOM 测试</h3><p class="small muted">确实用 Chrome/Edge 渲染，但只驱动前端函数；没有启动后端和 pytest。CI 上还可能因缺浏览器而 skip。</p></div>
+        </div>
+      </section>
+
+      <!-- 06 -->
+      <section class="chapter" id="matrix">
+        <div class="chapter-kicker">06 · Test Matrix</div>
+        <h2>12 个核心场景：覆盖、断言、缺口</h2>
+        <p class="chapter-lead">用筛选器快速定位。状态含义：<span class="chip green">已覆盖</span> 有自动化测试且断言了关键行为；<span class="chip amber">部分</span> 有测试但缺真实集成或边界；<span class="chip red">缺口</span> 只有手工验证或完全没有。</p>
+        <div class="filter-bar" id="matrix-filters">
+          <button class="filter-btn active" type="button" data-filter="all">全部</button>
+          <button class="filter-btn" type="button" data-filter="covered">已覆盖</button>
+          <button class="filter-btn" type="button" data-filter="partial">部分</button>
+          <button class="filter-btn" type="button" data-filter="gap">缺口</button>
+          <button class="filter-btn" type="button" data-filter="P0">P0</button>
+          <button class="filter-btn" type="button" data-filter="P1">P1</button>
+          <input class="search" id="matrix-search" type="search" placeholder="搜索场景、测试名、文件…" aria-label="搜索测试矩阵">
+        </div>
+        <div class="visible-count" id="matrix-count" style="margin-bottom:8px"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>场景</th><th>状态</th><th>层次</th><th>现有测试 / 文件</th><th>关键断言</th><th>缺口</th><th>优先级</th></tr>
+            </thead>
+            <tbody id="matrix-body">
+              <tr data-status="covered" data-priority="P0">
+                <td>1</td><td><strong>正常请求</strong></td><td><span class="chip green">已覆盖</span></td><td>U + I</td>
+                <td><code>test_client.py::test_chat_uses_configured_model_url_timeout_and_prompt</code><br><code>test_api.py</code> 三个测试<br><code>test_web.py::test_execute_reads_matching_results_and_marks_passed</code></td>
+                <td>方法/URL/超时/JSON 体；真实 HTTP 200；message.content 非空；规则通过；web 终态 passed</td>
+                <td>真实 API 只实测 1 个 case；CI 不跑</td><td><span class="chip red">P0</span></td>
+              </tr>
+              <tr data-status="covered" data-priority="P0">
+                <td>2</td><td><strong>空输入</strong></td><td><span class="chip green">已覆盖</span></td><td>U</td>
+                <td><code>test_client.py::test_client_rejects_blank_prompt_before_request</code><br><code>test_web.py::test_run_endpoint_rejects_invalid_request_body</code><br><code>test_validation.py::test_blank_answer_is_reported</code></td>
+                <td>请求前拒绝且 <code>session.request</code> 未被调用；HTTP 400；空白回答给出失败原因</td>
+                <td>未测全角空格/零宽字符</td><td><span class="chip red">P0</span></td>
+              </tr>
+              <tr data-status="covered" data-priority="P0">
+                <td>3</td><td><strong>无效输入类型</strong></td><td><span class="chip green">已覆盖</span></td><td>U</td>
+                <td><code>test_response.py::test_extract_answer_rejects_invalid_data</code><br><code>test_config.py::test_invalid_config_is_explained</code><br><code>test_web.py::test_run_endpoint_rejects_unhashable_suite</code><br><code>test_web.py::test_execute_rejects_invalid_structured_results</code></td>
+                <td>明确异常或 400；不进入请求/子进程；schema 拒绝 bool/NaN/Inf/负数/超大整数/未知 outcome</td>
+                <td>未测 str 子类、Decimal、超长 model</td><td><span class="chip red">P0</span></td>
+              </tr>
+              <tr data-status="partial" data-priority="P1">
+                <td>4</td><td><strong>HTTP 500</strong></td><td><span class="chip amber">部分</span></td><td>U</td>
+                <td><code>test_response.py::test_check_response_rejects_http_errors[500]</code><br><code>test_web.py::test_run_endpoint_reports_config_error</code></td>
+                <td>500 → <code>OllamaHTTPError</code> 且消息含状态码；web 配置错误 → HTTP 500</td>
+                <td>没有真实服务返回 500 的集成测试；不读错误 body</td><td><span class="chip amber">P1</span></td>
+              </tr>
+              <tr data-status="partial" data-priority="P1">
+                <td>5</td><td><strong>HTTP 超时</strong></td><td><span class="chip amber">部分</span></td><td>U</td>
+                <td><code>test_errors.py::test_transport_errors_are_converted[Timeout]</code></td>
+                <td><code>OllamaTimeoutError</code>，消息含“调用本地模型超时”，<code>__cause__</code> 保留</td>
+                <td>无真实慢服务；未验证 timeout 传给 socket；未测 list_models</td><td><span class="chip amber">P1</span></td>
+              </tr>
+              <tr data-status="partial" data-priority="P1">
+                <td>6</td><td><strong>ConnectionError</strong></td><td><span class="chip amber">部分</span></td><td>U</td>
+                <td><code>test_errors.py::test_transport_errors_are_converted[ConnectionError]</code><br><code>test_client.py::test_client_disables_environment_proxy</code></td>
+                <td><code>OllamaConnectionError</code>，消息含“无法连接本地 Ollama 服务”，<code>__cause__</code></td>
+                <td>无端口未监听的真实拒绝；代理测试只断言属性；未测 bootstrap 降级</td><td><span class="chip amber">P1</span></td>
+              </tr>
+              <tr data-status="covered" data-priority="P0">
+                <td>7</td><td><strong>JSON 解析失败</strong></td><td><span class="chip green">已覆盖</span></td><td>U</td>
+                <td><code>test_response.py::test_check_response_rejects_invalid_json</code><br><code>test_web.py::test_execute_handles_corrupt_results</code></td>
+                <td><code>OllamaResponseError</code> 含“不是有效 JSON”；web <code>result_status=invalid</code> 且 status failed</td>
+                <td>未测 HTTP 200 + HTML 错误页（逻辑已覆盖）</td><td><span class="chip red">P0</span></td>
+              </tr>
+              <tr data-status="covered" data-priority="P0">
+                <td>8</td><td><strong>响应缺少必要字段</strong></td><td><span class="chip green">已覆盖</span></td><td>U</td>
+                <td><code>test_response.py::test_extract_answer_rejects_invalid_data</code><br><code>test_web.py::test_execute_rejects_invalid_structured_results</code></td>
+                <td>message/content 缺失或类型错误 → 明确异常；结果缺字段/计数不一致 → invalid + failed</td>
+                <td>未测 dict/str 子类等边缘类型</td><td><span class="chip red">P0</span></td>
+              </tr>
+              <tr data-status="covered" data-priority="P1">
+                <td>9</td><td><strong>content 为空字符串</strong></td><td><span class="chip green">已覆盖</span></td><td>U + I</td>
+                <td><code>test_response.py</code> 的 <code>{"content": " \n"}</code><br><code>test_validation.py::test_blank_answer_is_reported</code><br><code>test_api.py::test_response_contract</code></td>
+                <td>strip 后空白 → <code>OllamaResponseError("模型回答为空白")</code>；validate_answer 返回可读原因</td>
+                <td>没有独立的 <code>content=""</code> 用例（等价类已覆盖）</td><td><span class="chip amber">P1</span></td>
+              </tr>
+              <tr data-status="covered" data-priority="P1">
+                <td>10</td><td><strong>模型回答质量异常</strong></td><td><span class="chip green">已覆盖</span></td><td>U + I</td>
+                <td><code>test_validation.py::test_invalid_answers_return_explanations</code><br><code>test_api.py::test_answer_quality</code></td>
+                <td>每种规则给出可读失败原因；真实回答必须满足该 case 的全部规则</td>
+                <td>未测多规则同时失败、正则性能、全半角差异</td><td><span class="chip amber">P1</span></td>
+              </tr>
+              <tr data-status="partial" data-priority="P0">
+                <td>11</td><td><strong>测试结果收集异常</strong></td><td><span class="chip amber">部分</span></td><td>I + U</td>
+                <td><code>test_result_plugin.py</code>（setup/call/teardown/skip/混合/空会话/UTF-8/耗时）<br><code>test_web.py::test_execute_*</code>（缺失/损坏/不可解码/过期/invalid）</td>
+                <td>逐项 outcome、计数、exit_status、耗时；web 对结果的分类与最终判定</td>
+                <td>未测写文件失败、collection error、sessionfinish 自身抛异常</td><td><span class="chip red">P0</span></td>
+              </tr>
+              <tr data-status="partial" data-priority="P1">
+                <td>12</td><td><strong>HTML 报告生成异常</strong></td><td><span class="chip amber">部分</span></td><td>U（socket）</td>
+                <td><code>test_web.py::test_missing_report_returns_404</code><br><code>test_web.py::test_report_response_has_restrictive_security_headers</code></td>
+                <td>文件不存在 → 404；存在 → 200 + CSP/防嵌入头 + 字节一致</td>
+                <td>未测生成失败/写权限不足；未测真实运行后报告存在；未测并发读半文件</td><td><span class="chip amber">P1</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout" style="margin-top:14px">
+          <strong>额外覆盖（不在 12 行内）：</strong>Host/Origin 拒绝与放行、409 重复启动、start_failed、reap_failed、stale run_id、exit_status 不一致、failed summary + exit 0、真实 DOM 渲染、报告 CSP。
+          完整清单和 nodeid 见 <a href="./TEST_CASE_MATRIX.md">TEST_CASE_MATRIX.md</a>。
+        </div>
+      </section>
+
+      <!-- 07 -->
+      <section class="chapter" id="exceptions">
+        <div class="chapter-kicker">07 · Exceptions</div>
+        <h2>异常从 socket 到界面的路径</h2>
+        <p class="chapter-lead">项目没有把所有异常都翻译成同一种错误，而是保留类型层级，再在边界处决定“继续抛、降级、还是写状态”。关键是要能指出每一层捕获了什么、丢失了什么。</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="section-title" style="margin-top:0">异常类型树</h3>
+            <ul class="tree">
+              <li><span class="tree-node"><strong>ConfigError</strong><span class="desc">配置缺失/类型/范围错误</span></span></li>
+              <li><span class="tree-node"><strong>OllamaError</strong><span class="desc">RuntimeError 子类，所有模型错误的基类</span></span>
+                <ul>
+                  <li><span class="tree-node"><strong>OllamaConnectionError</strong><span class="desc">requests.ConnectionError</span></span></li>
+                  <li><span class="tree-node"><strong>OllamaTimeoutError</strong><span class="desc">requests.Timeout</span></span></li>
+                  <li><span class="tree-node"><strong>OllamaRequestError</strong><span class="desc">其他 RequestException</span></span></li>
+                  <li><span class="tree-node"><strong>OllamaHTTPError</strong><span class="desc">HTTP 非 200</span></span></li>
+                  <li><span class="tree-node"><strong>OllamaResponseError</strong><span class="desc">JSON/字段/content 非法</span></span></li>
+                </ul>
+              </li>
+            </ul>
+            <p class="small muted" style="margin-top:12px">所有网络异常都用 <code>raise ... from exc</code> 保留 <code>__cause__</code>；测试在 <code>test_errors.py</code> 断言了这一点。</p>
+          </div>
+          <div class="card">
+            <h3 class="section-title" style="margin-top:0">一次 ConnectionError 的完整路径</h3>
+            <div class="code-block" style="margin-top:0">
+              <div class="code-head"><span>底层 → 顶层</span><span>每层都改变了什么</span></div>
+<pre>requests.exceptions.ConnectionError
+  ↓ app/client.py:82-86
+OllamaConnectionError(<span class="s">"无法连接本地 Ollama 服务：..."</span>) from exc
+  ↓ tests/conftest.py:api_response (setup)
+pytest setup error
+  ↓ app/result_plugin.py:48-52
+outcome = <span class="s">"failed"</span>, message = str(longrepr)[:6000]
+  ↓ sessionfinish
+web-results.json: exit_status=1, summary.failed=N
+  ↓ app/web.py:_execute
+execution_status=completed, returncode=1, result_status=valid
+  ↓ finally
+status=failed
+  ↓ web/app.js:executionHint
+<span class="s">"运行完成，但存在失败用例，请查看结果明细与终端日志。"</span></pre>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-title">宽泛捕获审查：哪些合理，哪些危险</h3>
+        <div class="grid-2">
+          <div class="card">
+            <span class="chip green">合理</span>
+            <h3 style="font-size:15px;margin:8px 0 4px"><code>_collect_stdout</code> 的 <code>except Exception</code></h3>
+            <p class="small muted">运行在 worker 线程；异常逃出会杀死线程并可能留下未回收子进程。捕获后返回 <code>"partial"</code>，让 <code>_reap_process</code> 走保守路径（必要时 terminate）。</p>
+            <p class="small" style="color:var(--amber)">不足：只记录 <code>str(exc)</code>，没有异常类型/堆栈/已读字符数。建议 <code>logger.exception</code> + 类型名。</p>
+          </div>
+          <div class="card">
+            <span class="chip green">合理</span>
+            <h3 style="font-size:15px;margin:8px 0 4px"><code>get_bootstrap</code> 的 <code>except OllamaError</code></h3>
+            <p class="small muted">健康检查失败不应该让整个控制台 500；降级为 <code>ollama.online=false</code> + <code>error</code> 文本，页面仍可打开。</p>
+            <p class="small" style="color:var(--green)">边界清晰：只捕获项目定义的 OllamaError，不吞配置错误。</p>
+          </div>
+          <div class="card">
+            <span class="chip amber">需改进</span>
+            <h3 style="font-size:15px;margin:8px 0 4px"><code>_load_results</code> 的 <code>except (OSError, UnicodeDecodeError)</code></h3>
+            <p class="small muted">分类为 <code>unreadable</code> 是正确的；但它不区分权限、磁盘、编码，日志只写 <code>str(exc)</code>。排障时缺少文件路径和异常类型。</p>
+          </div>
+          <div class="card">
+            <span class="chip red">危险模式（未出现，但需警惕）</span>
+            <h3 style="font-size:15px;margin:8px 0 4px"><code>except Exception: pass</code></h3>
+            <p class="small muted">如果为了让 CI 变绿而吞掉真实 API 异常、结果写文件异常或断言错误，就会把“失败”伪装成“跳过/通过”。<code>PR_REVIEW_CASEBOOK.md</code> 案例 6 是一个反例。</p>
+          </div>
+        </div>
+        <div class="code-block">
+          <div class="code-head"><span>app/client.py · 异常翻译</span><span>保留 __cause__</span></div>
+<pre><span class="k">try</span>:
+    <span class="k">return</span> self.session.request(method, url, timeout=..., **kwargs)
+<span class="k">except</span> requests.exceptions.Timeout <span class="k">as</span> exc:
+    <span class="k">raise</span> OllamaTimeoutError(<span class="s">"调用本地模型超时"</span>) <span class="k">from</span> exc
+<span class="k">except</span> requests.exceptions.ConnectionError <span class="k">as</span> exc:
+    <span class="k">raise</span> OllamaConnectionError(<span class="s">"无法连接本地 Ollama 服务"</span>) <span class="k">from</span> exc</pre>
+        </div>
+      </section>
+
+      <!-- 08 -->
+      <section class="chapter" id="mockreal">
+        <div class="chapter-kicker">08 · Mock vs Real</div>
+        <h2>Mock 证明了什么，真实模型又证明了什么</h2>
+        <p class="chapter-lead">Mock 测试证明“我们的代码在给定输入下做了正确的事”；真实模型测试证明“模型在真实环境下能满足规则”。两者不能互相替代。</p>
+        <div class="grid-2">
+          <div class="card">
+            <span class="chip blue">Mock / Fake</span>
+            <h3 style="font-size:16px;margin:8px 0 6px">可控、快、适合回归</h3>
+            <ul class="small muted" style="padding-left:18px">
+              <li><code>Mock(spec=requests.Session)</code> 验证方法、URL、timeout、payload；</li>
+              <li><code>FakeProcess</code> 精确编排 wait/poll/terminate/kill 的每条路径；</li>
+              <li><code>pytester</code> 真实运行 pytest，但不需要模型；</li>
+              <li>能在 CI 的 5 个 Python 版本上稳定执行。</li>
+            </ul>
+            <p class="small" style="color:var(--amber);margin-top:10px">局限：不能证明 Ollama 真的接受 <code>format: "json"</code>，不能证明模型输出满足规则，不能证明代理绕过在真实网络下有效。</p>
+          </div>
+          <div class="card">
+            <span class="chip green">Real API</span>
+            <h3 style="font-size:16px;margin:8px 0 6px">慢、贵、但不可替代</h3>
+            <ul class="small muted" style="padding-left:18px">
+              <li>默认 9 个 skip，只有显式 <code>--run-api</code> 才执行；</li>
+              <li>每个 case 只发一次请求，3 个测试共享响应；</li>
+              <li>本次实测：<code>deepseek-r1:8b</code> + <code>addition</code> → 3 passed，约 67.56s；</li>
+              <li>CI 不执行，因此 CI 绿色不代表真实模型可用。</li>
+            </ul>
+            <p class="small" style="color:var(--green);margin-top:10px">证据必须记录模型名、case、命令、结果；不能把“我本机跑过”写成 CI 覆盖。</p>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3 class="section-title" style="margin-top:0">本次真实 API 验证记录</h3>
+          <div class="code-block" style="margin-top:0">
+            <div class="code-head"><span>PowerShell / 终端</span><span>手动执行，不属于 CI</span></div>
+<pre>python -m pytest --run-api --model deepseek-r1:8b --case-id addition -m api
+<span class="c"># 3 passed, 161 deselected, 67.56s</span></pre>
+          </div>
+          <div class="callout amber" style="margin-top:12px">
+            <strong>代理坑：</strong>本机默认 <code>requests</code> 会读取环境代理，访问 <code>127.0.0.1:11434</code> 时得到 <code>ProxyError</code>；<code>OllamaClient</code> 设置 <code>session.trust_env=False</code> 后才直连成功。现有测试只断言属性为 False，没有证明真实绕过。
+          </div>
+        </div>
+      </section>
+
+      <!-- 09 -->
+      <section class="chapter" id="statuslab">
+        <div class="chapter-kicker">09 · Status Lab</div>
+        <h2>状态提示实验室：改输入，看结论</h2>
+        <p class="chapter-lead">这里的提示文案和判定逻辑复制自 <code>web/app.js</code> 与 <code>app/web.py</code>。用它验证“为什么同样是 failed，提示完全不同”，以及“状态字段和六条件是否自洽”。</p>
+        <div class="card">
+          <div class="lab-grid">
+            <div class="lab-controls">
+              <div class="field">
+                <label for="lab-status">run.status</label>
+                <select id="lab-status">
+                  <option value="passed">passed</option>
+                  <option value="failed" selected>failed</option>
+                  <option value="running">running</option>
+                  <option value="idle">idle</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lab-execution">execution_status</label>
+                <select id="lab-execution">
+                  <option value="completed" selected>completed</option>
+                  <option value="start_failed">start_failed</option>
+                  <option value="reap_failed">reap_failed</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lab-result">result_status</label>
+                <select id="lab-result">
+                  <option value="valid">valid</option>
+                  <option value="missing" selected>missing</option>
+                  <option value="invalid">invalid</option>
+                  <option value="stale">stale</option>
+                  <option value="unreadable">unreadable</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lab-output">output_status</label>
+                <select id="lab-output">
+                  <option value="complete" selected>complete</option>
+                  <option value="partial">partial</option>
+                  <option value="failed">failed</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lab-rc">returncode</label>
+                <select id="lab-rc">
+                  <option value="0">0</option>
+                  <option value="1" selected>1</option>
+                  <option value="null">null</option>
+                  <option value="-1">-1</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lab-failed">summary.failed</label>
+                <input id="lab-failed" type="number" min="0" step="1" value="1">
+              </div>
+              <div class="field">
+                <label for="lab-exitmatch">exit_status 与实际退出码一致？</label>
+                <select id="lab-exitmatch">
+                  <option value="yes" selected>是</option>
+                  <option value="no">否</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lab-present">results 非空？</label>
+                <select id="lab-present">
+                  <option value="no" selected>否</option>
+                  <option value="yes">是</option>
+                </select>
+              </div>
+            </div>
+            <div class="lab-output">
+              <div class="output-box">
+                <div class="k">executionHint</div>
+                <div class="v" id="lab-hint">—</div>
+              </div>
+              <div class="output-box warn">
+                <div class="k">logWarning（日志警告）</div>
+                <div class="v" id="lab-warning">—</div>
+              </div>
+              <div class="output-box toast">
+                <div class="k">completionMessage（toast）</div>
+                <div class="v" id="lab-toast">—</div>
+              </div>
+              <div class="output-box">
+                <div class="k">六条件判定</div>
+                <div style="margin-bottom:8px"><span class="verdict gray" id="lab-verdict">—</span></div>
+                <div class="conditions" id="lab-conditions"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="callout" style="margin-top:14px">
+          <strong>练习：</strong>把 <code>status</code> 设为 <code>failed</code>、<code>execution_status=start_failed</code>、<code>output_status=failed</code>，观察 toast 为什么不会追加“未能采集到测试输出”；再把 <code>result_status</code> 改成 <code>stale</code>，比较提示差异。
+        </div>
+      </section>
+
+      <!-- 10 -->
+      <section class="chapter" id="pr">
+        <div class="chapter-kicker">10 · PR Review</div>
+        <h2>七个审查案例：真实提交与模拟 Diff</h2>
+        <p class="chapter-lead">
+          <span class="chip green">真实</span> 来自 <code>git show</code>；<span class="chip purple">模拟</span> 为训练判断而构造。
+          每个案例都问三个问题：这个改动会让什么故障溜过去？测试是在保护行为还是固化实现？CI 绿色能证明多少？
+        </p>
+
+        <details class="acc" open>
+          <summary><span class="chip green">真实</span> 案例 1 · 为结构化用例请求 JSON 模式 <span class="mono-path">1a05251</span></summary>
+          <div class="acc-body">
+            <p><strong>背景：</strong><code>json_format</code> 用例要求输出 JSON，但模型可能带 Markdown 围栏。修复是给 Ollama 请求加 <code>format: "json"</code>，由解码层约束。</p>
+            <p><strong>Diff 要点：</strong><code>send_prompt</code> 新增关键字参数 <code>response_format</code>；<code>tests/conftest.py</code> 根据规则是否含 <code>json_object</code> 决定是否传 <code>"json"</code>；新增一条 Mock 断言。</p>
+            <p><strong>风险/审查：</strong>方向正确；但 CI 不跑真实 API，无法证明模型行为；<code>response_format</code> 是裸字符串，建议收窄为 <code>Literal["json"]</code>；应显式测试 <code>None</code> 分支不添加字段。</p>
+            <p><strong>结论：</strong><span class="chip green">Approve</span>（附非阻塞建议），真实行为需手工验证记录。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary><span class="chip green">真实</span> 案例 2 · Web 请求校验与结果解析加固 <span class="mono-path">2e099aa</span></summary>
+          <div class="acc-body">
+            <p><strong>背景：</strong>修复非字符串 suite 导致 500、缺少 Host/Origin 校验、未读请求体、结果结构未验证、报告缺少安全头。</p>
+            <p><strong>关键发现：</strong>结果不可渲染时仍按退出码 0 判 <code>passed</code>；<code>_results_are_renderable</code> 对 <code>{"summary": {}, "tests": []}</code> 返回 True，验证太浅；Origin 缺失时放行需要明确记录。</p>
+            <p><strong>风险：</strong>用户看到绿色“运行成功”但结果表为空；<code>summary</code> 缺字段会让前端渲染 NaN/undefined。</p>
+            <p><strong>结论：</strong><span class="chip red">Request changes</span>。后续 <code>b24f358</code> 用六条件 + 完整 schema 修复了这两个 blocker。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary><span class="chip green">真实</span> 案例 3 · 运行生命周期与状态可观测性加固 <span class="mono-path">b24f358</span></summary>
+          <div class="acc-body">
+            <p><strong>背景：</strong>把进程结束、结果有效、输出完整拆成独立状态；六条件判定；有界回收；DOM 状态测试。</p>
+            <p><strong>发现：</strong>核心修复质量高；但日志显示命令仍是 <code>$ python pytest ...</code>（丢 <code>-m</code>），测试还断言了这个错误字符串；<code>thread.start()</code> 失败没有复位状态；README 计数从 126 变成 164 但文档未更新；DOM 测试在 CI 可能 skip。</p>
+            <p><strong>结论：</strong><span class="chip green">Approve with follow-ups</span>。显示命令与断言应在合并前修正。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary><span class="chip purple">模拟</span> 案例 4 · 删除 <code>summary.failed == 0</code> 条件</summary>
+          <div class="acc-body">
+            <p><strong>模拟 Diff：</strong>删除六条件中的 failed 判断，理由是“退出码 0 就够了”，并同步把测试期望改成 passed。</p>
+            <p><strong>风险：</strong>旧结果、人工结果、收集器 bug 都可能造成 exit 0 + failed 明细；用户看到绿色但结果表有失败。删除的是唯一反向防线，改测试只是让 CI 变绿。</p>
+            <p><strong>结论：</strong><span class="chip red">Reject</span>。恢复条件、恢复测试，并补真实子进程端到端回归。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary><span class="chip purple">模拟</span> 案例 5 · 只改消费者，不支持 ERROR 语义</summary>
+          <div class="acc-body">
+            <p><strong>模拟 Diff：</strong>web 的 outcome 枚举和 summary 增加 <code>error</code>/<code>errors</code>，前端加 badge；但 <code>ResultCollector</code> 完全没改，仍把 setup/teardown 失败写成 <code>failed</code>。</p>
+            <p><strong>风险：</strong>功能永不触发；旧结果文件因缺少 <code>errors</code> 全部 invalid；total/failed/errors 不变量没定义；统计卡/筛选/DOM fixture 未覆盖。</p>
+            <p><strong>结论：</strong><span class="chip red">Request changes</span>。要么完整实现 + 迁移，要么不要合并。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary><span class="chip purple">模拟</span> 案例 6 · 给真实 API fixture 加自动重试</summary>
+          <div class="acc-body">
+            <p><strong>模拟 Diff：</strong>在 <code>api_response</code> 里循环 3 次，<code>except Exception</code> 后最终 <code>pytest.skip</code>。</p>
+            <p><strong>风险：</strong>连接失败、模型不存在、编程错误全部被伪装成 skip；成本 ×3；违反“不伪造真实结果”；skip 语义被污染。</p>
+            <p><strong>结论：</strong><span class="chip red">Reject</span>。如需重试，只对瞬时错误、保留异常链、最终失败仍是 fail。</p>
+          </div>
+        </details>
+
+        <details class="acc">
+          <summary><span class="chip purple">模拟</span> 案例 7 · 刷新页面后恢复轮询</summary>
+          <div class="acc-body">
+            <p><strong>真实缺陷：</strong><code>loadBootstrap</code> 在 <code>run.status === "running"</code> 时只 <code>renderRun</code>，不调用 <code>pollRun</code>；刷新后页面永远停在“运行中”。</p>
+            <p><strong>模拟修复：</strong>在 <code>loadBootstrap</code> 中判断 running 并 <code>await pollRun()</code>；补 DOM 回归，按 bootstrap → status 顺序 stub fetch。</p>
+            <p><strong>风险：</strong>不要在 <code>renderRun</code> 里无条件启动，避免 <code>pollRun → renderRun → pollRun</code> 叠加定时器；DOM 测试在 CI 可能 skip，需要确认实际执行。</p>
+            <p><strong>结论：</strong><span class="chip green">Approve with conditions</span>。补回归并确认 CI 执行。</p>
+          </div>
+        </details>
+
+        <div class="callout" style="margin-top:14px">完整 Diff、CI 影响和审查问题见 <a href="./PR_REVIEW_CASEBOOK.md">PR_REVIEW_CASEBOOK.md</a>。</div>
+      </section>
+
+      <!-- 11 -->
+      <section class="chapter" id="errors">
+        <div class="chapter-kicker">11 · Common Errors</div>
+        <h2>常见错误对照：现象 → 根因 → 定位 → 修复</h2>
+        <p class="chapter-lead">这些不是编造的“最佳实践”，而是本次分析中实际遇到或从代码中确认的问题。每条都能在仓库里找到证据。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>现象</th><th>根因</th><th>定位</th><th>修复 / 验证</th></tr></thead>
+            <tbody>
+              <tr class="error-row"><td>本机访问 Ollama 报 ProxyError</td><td>requests 读取环境代理，127.0.0.1 不在 NO_PROXY</td><td><code>app/client.py</code> <code>trust_env=False</code></td><td>保留该设置；补“设置 HTTP_PROXY 后仍直连”的集成测试</td></tr>
+              <tr class="error-row"><td>日志显示 <code>$ python pytest</code></td><td><code>command[2:]</code> 丢掉了 <code>-m</code></td><td><code>app/web.py:455</code></td><td>用 <code>shlex.join(command)</code>；测试改为断言 <code>-m pytest</code></td></tr>
+              <tr class="error-row"><td>刷新页面后一直“运行中”</td><td><code>loadBootstrap</code> 未在 running 时启动轮询</td><td><code>web/app.js:363-378</code></td><td>running 时调用 <code>pollRun()</code>；补 DOM 回归</td></tr>
+              <tr class="error-row"><td>收集阶段语法错误显示“存在失败用例”</td><td>collection error 时 <code>summary.failed=0</code>，但终态 failed</td><td><code>app/result_plugin.py</code> + <code>executionHint</code></td><td>增加 collection_errors 或专门提示“收集阶段失败”</td></tr>
+              <tr class="error-row"><td>测试通过但日志字符串是错的</td><td>断言精确匹配了带 bug 的显示格式</td><td><code>tests/test_web.py</code> 的 <code>$ python pytest</code></td><td>断言“包含可读命令”而非精确字符串</td></tr>
+              <tr class="error-row"><td>README 写 126 项，实际 164 项</td><td>新增测试后未同步文档</td><td><code>README.md</code> / <code>README.en.md</code></td><td>更新计数；CI 可加简单校验或人工 checklist</td></tr>
+              <tr class="error-row"><td>DOM 测试看起来通过，CI 却没跑</td><td>找不到 Chrome/Edge 时 skip</td><td><code>tests/test_frontend_dom.py</code></td><td>CI 安装浏览器，或在 README 标明该测试的覆盖范围</td></tr>
+              <tr class="error-row"><td>报告生成失败但测试被判 passed</td><td>报告不是通过条件的一部分，也没有 report_status</td><td><code>app/web.py</code> / <code>/report</code></td><td>增加 report_status，报告失败独立展示，不改变测试结论</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 12 -->
+      <section class="chapter" id="path">
+        <div class="chapter-kicker">12 · Learning Path</div>
+        <h2>推荐阅读与练习顺序</h2>
+        <p class="chapter-lead">不要一次读完所有文档。按“先跑、再读、再改、最后设计”的顺序，每步都有可验证的产出。</p>
+        <ol class="path-list">
+          <li><div><div class="pt">跑一次离线测试，确认基线</div><div class="pd"><code>python -m pytest -q</code> → 164 collected / 155 passed / 9 skipped。先接受“真实 API 没跑”这个事实。</div></div></li>
+          <li><div><div class="pt">读 <a href="./PROJECT_WALKTHROUGH.md">PROJECT_WALKTHROUGH.md</a> 的架构与调用链</div><div class="pd">约 40 分钟。重点看进程边界、三种契约、六条件判定，不要背函数名。</div></div></li>
+          <li><div><div class="pt">跟一次 Web 运行的生命周期</div><div class="pd">用本页第 03 节的 stepper 对照 <code>app/web.py</code>，说出每一步失败时用户看到什么。</div></div></li>
+          <li><div><div class="pt">读 <a href="./TEST_CASE_MATRIX.md">TEST_CASE_MATRIX.md</a> 的 12 场景</div><div class="pd">约 30 分钟。重点不是“有多少测试”，而是“哪些场景只有 Mock、哪些缺口是 P0”。</div></div></li>
+          <li><div><div class="pt">完成 A 组练习（代码理解）</div><div class="pd"><a href="./LEARNING_EXERCISES.md">LEARNING_EXERCISES.md</a> A1–A6。每题的验收标准是“能引用真实行号”，不是“感觉懂了”。</div></div></li>
+          <li><div><div class="pt">完成 B 组练习（测试理解）</div><div class="pd">B1–B7。重点练 B5（FakeProcess 路径）和 B7（DOM 回归），它们最接近真实工作。</div></div></li>
+          <li><div><div class="pt">完成 C 组练习（工程判断）</div><div class="pd">C1–C6。先写结论，再对照 <a href="./LEARNING_EXERCISES_ANSWERS.md">参考答案</a>，不要先看答案。</div></div></li>
+          <li><div><div class="pt">完成 D 组练习（独立设计）</div><div class="pd">D1–D5。至少完整做 D2（E2E）和 D4（schema v2 迁移），这两题最能暴露“只会写单测”的短板。</div></div></li>
+          <li><div><div class="pt">读 <a href="./PR_REVIEW_CASEBOOK.md">PR_REVIEW_CASEBOOK.md</a>，练审查判断</div><div class="pd">先只看 Diff 和背景，自己写结论，再看案例结论。重点区分“改代码修复”和“改测试接受”。</div></div></li>
+        </ol>
+      </section>
+
+      <!-- 13 -->
+      <section class="chapter" id="progress">
+        <div class="chapter-kicker">13 · Progress</div>
+        <h2>学习进度</h2>
+        <p class="chapter-lead">进度保存在浏览器 <code>localStorage</code>，不上传任何数据。刷新页面不会丢失；换浏览器/无痕模式会重新开始。</p>
+        <div class="card">
+          <div class="progress-head">
+            <div class="progress-big" id="big-percent">0%</div>
+            <div>
+              <div style="font-size:13px;color:var(--text);font-weight:600" id="big-text">完成 0 / 8 项</div>
+              <div class="small muted">建议按顺序完成；每项都应该有可验证产出，而不是“看过了”。</div>
+            </div>
+            <div style="flex:1;min-width:180px"><div class="progress-track" style="height:10px"><div class="progress-fill" id="big-fill"></div></div></div>
+          </div>
+          <div class="progress-grid" style="margin-top:18px">
+            <label class="progress-item"><input type="checkbox" value="walkthrough"><span><span class="pi-title">读完项目走读</span><span class="pi-sub">能画出三层架构与一次运行的调用链</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="baseline"><span><span class="pi-title">跑通离线基线</span><span class="pi-sub">164 collected / 155 passed / 9 skipped</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="matrix"><span><span class="pi-title">读完测试矩阵</span><span class="pi-sub">能说出 3 个 P0 缺口和对应风险</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="stage-a"><span><span class="pi-title">完成 A 组：代码理解</span><span class="pi-sub">A1–A6，答案能引用真实行号</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="stage-b"><span><span class="pi-title">完成 B 组：测试理解</span><span class="pi-sub">B1–B7，至少写出 B5/B7 的回归</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="stage-c"><span><span class="pi-title">完成 C 组：工程判断</span><span class="pi-sub">C1–C6，先写结论再看答案</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="stage-d"><span><span class="pi-title">完成 D 组：独立设计</span><span class="pi-sub">D1–D5，至少完成 D2/D4</span></span></label>
+            <label class="progress-item"><input type="checkbox" value="pr"><span><span class="pi-title">完成 PR 审查练习</span><span class="pi-sub">7 个案例，能区分 blocker/major/minor</span></span></label>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <p>本页为离线单文件 HTML：无 CDN、无外部字体、无遥测。基线 <span class="mono">b24f358</span>；测试数字来自本机实际运行。所有代码引用均指向仓库真实文件与函数。</p>
+        <p>相关文档：<a href="./PROJECT_WALKTHROUGH.md">项目走读</a> · <a href="./TEST_CASE_MATRIX.md">测试矩阵</a> · <a href="./LEARNING_EXERCISES.md">练习</a> · <a href="./LEARNING_EXERCISES_ANSWERS.md">参考答案</a> · <a href="./PR_REVIEW_CASEBOOK.md">PR 审查案例</a></p>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (selector, root) { return (root || document).querySelector(selector); };
+  var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+
+  /* ---------- Theme ---------- */
+  var root = document.documentElement;
+  var themeKey = "latc-guide-theme";
+  var themeButton = $("#theme-toggle");
+  try {
+    var savedTheme = localStorage.getItem(themeKey);
+    if (savedTheme === "light" || savedTheme === "dark") root.setAttribute("data-theme", savedTheme);
+  } catch (error) { /* file:// may deny storage; keep default */ }
+  function syncThemeButton() {
+    var light = root.getAttribute("data-theme") === "light";
+    themeButton.textContent = light ? "切换深色" : "切换浅色";
+    themeButton.setAttribute("aria-label", light ? "切换到深色主题" : "切换到浅色主题");
+  }
+  syncThemeButton();
+  themeButton.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem(themeKey, next); } catch (error) { /* ignore */ }
+    syncThemeButton();
+  });
+
+  /* ---------- Scroll spy ---------- */
+  var navLinks = $$(".nav-link");
+  var sectionMap = {};
+  navLinks.forEach(function (link) {
+    var section = document.getElementById(link.getAttribute("data-target"));
+    if (section) sectionMap[section.id] = link;
+  });
+  var sections = Object.keys(sectionMap).map(function (id) { return document.getElementById(id); });
+  function activate(id) {
+    navLinks.forEach(function (link) { link.classList.toggle("active", link.getAttribute("data-target") === id); });
+  }
+  if ("IntersectionObserver" in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      var visible = entries.filter(function (entry) { return entry.isIntersecting; });
+      if (!visible.length) return;
+      visible.sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top; });
+      activate(visible[0].target.id);
+    }, { rootMargin: "-18% 0px -68% 0px", threshold: 0 });
+    sections.forEach(function (section) { observer.observe(section); });
+  }
+  window.addEventListener("scroll", function () {
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) {
+      activate(sections[sections.length - 1].id);
+    }
+  }, { passive: true });
+
+  /* ---------- Lifecycle stepper ---------- */
+  var steps = [
+    {
+      title: "浏览器提交表单",
+      file: "web/app.js · startRun",
+      input: "suite、model、timeout_seconds、case_ids",
+      output: "阻止默认提交；清空旧视图；state.running=true；POST /api/run",
+      fail: "真实 API 套件但没选用例 → toast 提示，不发送请求；网络失败 → 复位 running 并提示"
+    },
+    {
+      title: "HTTP 层校验",
+      file: "app/web.py · ConsoleHandler.do_POST",
+      input: "Host、Origin、Content-Type、Content-Length、JSON body",
+      output: "通过后进入 build_pytest_command；否则 400/403/404",
+      fail: "非本地 Host → 403；跨站 Origin → 403；body 为空/过大/非 JSON → 400"
+    },
+    {
+      title: "构造 pytest 命令",
+      file: "app/web.py · build_pytest_command",
+      input: "已校验的 options",
+      output: "参数数组，无 shell；追加 --html、-p app.result_plugin、--results-json 及 suite 相关参数",
+      fail: "未知 suite、空 model、非法 timeout、重复/未知 case_id → ValueError → HTTP 400"
+    },
+    {
+      title: "启动 worker",
+      file: "app/web.py · RunManager.start",
+      input: "command、suite",
+      output: "uuid4 生成 run_id；状态 running；daemon 线程执行 _execute；返回快照",
+      fail: "已有运行 → 409；thread.start() 异常当前未处理，状态可能停在 running"
+    },
+    {
+      title: "Popen 子进程",
+      file: "app/web.py · RunManager._execute",
+      input: "command、cwd=PROJECT_ROOT、env(LATC_RUN_ID, PYTHONUTF8)",
+      output: "process 对象；stdout 与 stderr 合并为管道",
+      fail: "OSError → execution_status=start_failed，returncode=-1，结果 missing，status failed"
+    },
+    {
+      title: "pytest 执行与收集",
+      file: "tests/conftest.py · app/result_plugin.py",
+      input: "命令行参数、marker、case 选择",
+      output: "真实测试结果；ResultCollector 聚合 setup/call/teardown；原子写 web-results.json",
+      fail: "真实 API 未启用 → 9 skip；连接失败 → setup error 计为 failed；collection error → summary 全 0"
+    },
+    {
+      title: "加载与分类结果",
+      file: "app/web.py · _load_results / _results_validation_error",
+      input: "web-results.json、本次 run_id",
+      output: "valid / missing / unreadable / invalid / stale + payload",
+      fail: "文件不存在 → missing；JSON 损坏 → invalid；run_id 不匹配 → stale；schema 不一致 → invalid"
+    },
+    {
+      title: "终态与前端轮询",
+      file: "app/web.py · finally / web/app.js · pollRun",
+      input: "execution_status、returncode、result_status、results、output_status",
+      output: "status passed/failed；前端每 700ms 轮询，终态 toast；报告链接按 result_status 显示",
+      fail: "reap 失败 → 不判 passed；日志 partial/failed → 警告；刷新页面当前不会恢复轮询"
+    }
+  ];
+  var stepDetail = $("#step-detail");
+  var stepButtons = $$(".step");
+  function showStep(index) {
+    var step = steps[index];
+    stepButtons.forEach(function (button) { button.classList.toggle("active", Number(button.getAttribute("data-step")) === index); });
+    stepDetail.innerHTML =
+      '<h3>' + escapeHtml(step.title) + '</h3>' +
+      '<div class="mono-path">' + escapeHtml(step.file) + '</div>' +
+      '<div class="detail-grid">' +
+        '<div class="detail-box"><div class="k">输入</div><div class="v">' + escapeHtml(step.input) + '</div></div>' +
+        '<div class="detail-box"><div class="k">输出</div><div class="v">' + escapeHtml(step.output) + '</div></div>' +
+        '<div class="detail-box" style="grid-column:1/-1"><div class="k">失败表现</div><div class="v">' + escapeHtml(step.fail) + '</div></div>' +
+      '</div>';
+  }
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (character) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+    });
+  }
+  stepButtons.forEach(function (button) {
+    button.addEventListener("click", function () { showStep(Number(button.getAttribute("data-step"))); });
+  });
+  showStep(0);
+
+  /* ---------- Test matrix filter ---------- */
+  var matrixRows = $$("#matrix-body tr");
+  var filterButtons = $$("#matrix-filters .filter-btn");
+  var searchInput = $("#matrix-search");
+  var matrixCount = $("#matrix-count");
+  var activeFilter = "all";
+  var query = "";
+  function applyMatrixFilter() {
+    var visible = 0;
+    matrixRows.forEach(function (row) {
+      var status = row.getAttribute("data-status");
+      var priority = row.getAttribute("data-priority");
+      var matchesFilter =
+        activeFilter === "all" ||
+        activeFilter === status ||
+        activeFilter === priority;
+      var matchesQuery = !query || row.textContent.toLowerCase().indexOf(query) !== -1;
+      var show = matchesFilter && matchesQuery;
+      row.hidden = !show;
+      if (show) visible += 1;
+    });
+    matrixCount.textContent = "显示 " + visible + " / " + matrixRows.length + " 个场景";
+  }
+  filterButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      activeFilter = button.getAttribute("data-filter");
+      filterButtons.forEach(function (item) { item.classList.toggle("active", item === button); });
+      applyMatrixFilter();
+    });
+  });
+  searchInput.addEventListener("input", function () {
+    query = searchInput.value.trim().toLowerCase();
+    applyMatrixFilter();
+  });
+  applyMatrixFilter();
+
+  /* ---------- Status lab ---------- */
+  var lab = {
+    status: $("#lab-status"),
+    execution: $("#lab-execution"),
+    result: $("#lab-result"),
+    output: $("#lab-output"),
+    rc: $("#lab-rc"),
+    failed: $("#lab-failed"),
+    exitMatch: $("#lab-exitmatch"),
+    present: $("#lab-present")
+  };
+  var labHint = $("#lab-hint");
+  var labWarning = $("#lab-warning");
+  var labToast = $("#lab-toast");
+  var labVerdict = $("#lab-verdict");
+  var labConditions = $("#lab-conditions");
+
+  var runStatus = {
+    idle: { label: "等待运行", hint: "准备就绪，等待你的指令" },
+    running: { label: "正在执行", hint: "pytest 正在运行，请保持此窗口开启" },
+    passed: { label: "运行成功", hint: "运行完成，结构化结果校验通过" },
+    failed: { label: "存在问题", hint: "运行完成，请检查失败明细或终端日志" }
+  };
+  var resultStatusHints = {
+    missing: "本次运行未生成结构化结果文件，无法展示逐项结果。",
+    invalid: "结构化结果格式无效或内容相互矛盾，无法展示逐项结果。",
+    stale: "结构化结果不属于本次运行，已忽略。",
+    unreadable: "结构化结果文件无法读取，请检查文件权限或编码。"
+  };
+  var executionStatusHints = {
+    start_failed: "pytest 进程启动失败，请检查终端日志。",
+    reap_failed: "测试进程无法确认结束，退出码未知，请查看终端日志。"
+  };
+  var outputStatusWarnings = {
+    partial: "控制台日志采集不完整，部分输出可能缺失。",
+    failed: "未能采集到测试输出。"
+  };
+
+  function executionHint(run, meta, resultHint) {
+    if (run.status === "running" || run.status === "idle") return meta.hint;
+    if (run.status === "failed") {
+      if (run.execution_status === "start_failed") return executionStatusHints.start_failed;
+      if (run.execution_status === "reap_failed" || run.returncode === null || run.returncode === undefined) {
+        return executionStatusHints.reap_failed;
+      }
+      if (resultHint) return resultHint;
+      return "运行完成，但存在失败用例，请查看结果明细与终端日志。";
+    }
+    return meta.hint;
+  }
+  function logWarning(run) {
+    if (run.status === "running" || run.status === "idle") return "";
+    return outputStatusWarnings[run.output_status] || "";
+  }
+  function completionMessage(run) {
+    if (run.status === "passed") {
+      if (run.output_status === "partial") return "测试通过，但日志采集不完整。";
+      if (run.output_status === "failed") return "测试通过，但未能采集到测试输出。";
+      return "测试完成，运行成功。";
+    }
+    var meta = runStatus[run.status] || runStatus.idle;
+    var hint = executionHint(run, meta, resultStatusHints[run.result_status] || "");
+    var warning = logWarning(run);
+    var missingLog = warning && run.execution_status !== "start_failed" ? " " + warning : "";
+    return "测试未通过：" + hint + missingLog;
+  }
+
+  function readLab() {
+    var rcValue = lab.rc.value;
+    return {
+      status: lab.status.value,
+      execution_status: lab.execution.value,
+      result_status: lab.result.value,
+      output_status: lab.output.value,
+      returncode: rcValue === "null" ? null : Number(rcValue),
+      failed: Math.max(0, Math.floor(Number(lab.failed.value) || 0)),
+      exitMatch: lab.exitMatch.value === "yes",
+      present: lab.present.value === "yes"
+    };
+  }
+  function computePassed(run) {
+    return (
+      run.execution_status === "completed" &&
+      run.returncode === 0 &&
+      run.result_status === "valid" &&
+      run.present &&
+      run.failed === 0 &&
+      run.exitMatch
+    );
+  }
+  function renderLab() {
+    var run = readLab();
+    var meta = runStatus[run.status] || runStatus.idle;
+    var hint = executionHint(run, meta, resultStatusHints[run.result_status] || "");
+    var warning = logWarning(run);
+    labHint.textContent = hint || "—";
+    labWarning.textContent = warning || "（无警告）";
+    labToast.textContent = run.status === "running" || run.status === "idle" ? "（运行中/空闲，不弹终态 toast）" : completionMessage(run);
+
+    var passed = computePassed(run);
+    var finished = run.status !== "running" && run.status !== "idle";
+    var verdict;
+    if (!finished) {
+      verdict = { text: "未结束：不判定", cls: "gray" };
+    } else if (passed && run.status === "passed") {
+      verdict = { text: "一致：证据支持 passed", cls: "ok" };
+    } else if (!passed && run.status === "failed") {
+      verdict = { text: "一致：证据支持 failed", cls: "bad" };
+    } else {
+      verdict = { text: "矛盾：status 与六条件不一致", cls: "bad" };
+    }
+    labVerdict.textContent = verdict.text;
+    labVerdict.className = "verdict " + verdict.cls;
+
+    var conditions = [
+      ["execution_status == completed", run.execution_status === "completed"],
+      ["returncode == 0", run.returncode === 0],
+      ["result_status == valid", run.result_status === "valid"],
+      ["results 非空", run.present],
+      ["summary.failed == 0", run.failed === 0],
+      ["exit_status == returncode", run.exitMatch]
+    ];
+    labConditions.innerHTML = conditions.map(function (item) {
+      return '<div class="condition ' + (item[1] ? "pass" : "fail") + '">' +
+        '<span class="mark">' + (item[1] ? "✓" : "×") + '</span>' +
+        '<span>' + escapeHtml(item[0]) + '</span></div>';
+    }).join("");
+  }
+  Object.keys(lab).forEach(function (key) {
+    lab[key].addEventListener("input", renderLab);
+    lab[key].addEventListener("change", renderLab);
+  });
+  renderLab();
+
+  /* ---------- Learning progress ---------- */
+  var progressKey = "latc-guide-progress";
+  var progressItems = $$(".progress-item input");
+  var progressState = {};
+  try { progressState = JSON.parse(localStorage.getItem(progressKey) || "{}") || {}; } catch (error) { progressState = {}; }
+  function updateProgress() {
+    var done = progressItems.filter(function (item) { return item.checked; }).length;
+    var total = progressItems.length || 1;
+    var percent = Math.round((done / total) * 100);
+    $("#side-percent").textContent = percent + "%";
+    $("#side-fill").style.width = percent + "%";
+    $("#side-progress-text").textContent = "完成 " + done + " / " + total + " 项";
+    $("#big-percent").textContent = percent + "%";
+    $("#big-text").textContent = "完成 " + done + " / " + total + " 项";
+    $("#big-fill").style.width = percent + "%";
+  }
+  progressItems.forEach(function (item) {
+    item.checked = Boolean(progressState[item.value]);
+    item.addEventListener("change", function () {
+      progressState[item.value] = item.checked;
+      try { localStorage.setItem(progressKey, JSON.stringify(progressState)); } catch (error) { /* ignore */ }
+      updateProgress();
+    });
+  });
+  $("#reset-progress").addEventListener("click", function () {
+    progressState = {};
+    progressItems.forEach(function (item) { item.checked = false; });
+    try { localStorage.removeItem(progressKey); } catch (error) { /* ignore */ }
+    updateProgress();
+  });
+  updateProgress();
+})();
+</script>
+</body>
+</html>

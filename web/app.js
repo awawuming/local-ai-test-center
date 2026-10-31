@@ -77,6 +77,13 @@ function executionHint(run, meta, resultHint) {
     if (run.execution_status === "reap_failed" || run.returncode === null || run.returncode === undefined) {
       return executionStatusHints.reap_failed;
     }
+    const summary = run.results && run.results.summary;
+    if (summary && summary.collection_errors > 0) {
+      return "测试收集失败：存在无法导入的测试文件，请查看终端日志。";
+    }
+    if (summary && summary.errors > 0) {
+      return "存在执行错误：部分用例在 setup/teardown 阶段失败，请查看结果明细。";
+    }
     if (resultHint) return resultHint;
     return "运行完成，但存在失败用例，请查看结果明细与终端日志。";
   }
@@ -237,13 +244,17 @@ function renderStats(summary, elapsed) {
   $("stat-passed").textContent = summary.passed;
   $("stat-duration").textContent = `${Number(elapsed || summary.duration).toFixed(2)}s`;
   $("stat-skipped").textContent = `${summary.skipped} 项跳过`;
-  $("stat-failed").textContent = `${summary.failed} 项失败`;
+  const issueParts = [`${summary.failed} 项失败`];
+  if (summary.errors) issueParts.push(`${summary.errors} 项错误`);
+  if (summary.collection_errors) issueParts.push(`${summary.collection_errors} 项收集错误`);
+  $("stat-failed").textContent = issueParts.join(" · ");
 }
 
 function outcomeBadge(outcome) {
   const meta = {
     passed: { label: "通过", symbol: "✓", className: "status-passed" },
     failed: { label: "失败", symbol: "×", className: "status-failed" },
+    error: { label: "错误", symbol: "!", className: "status-failed" },
     skipped: { label: "跳过", symbol: "–", className: "status-idle" },
   }[outcome] || { label: outcome, symbol: "?", className: "status-idle" };
   const badge = document.createElement("span");
@@ -368,6 +379,7 @@ async function loadBootstrap() {
     renderModels();
     renderCases();
     renderRun(data.run);
+    if (data.run && data.run.status === "running") pollRun();
   } catch (error) {
     showToast(`控制台初始化失败：${error.message}`);
     $("sidebar-status").textContent = "配置读取失败";

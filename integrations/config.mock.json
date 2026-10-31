@@ -1,0 +1,6 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "model": "deepseek-r1:8b",
+  "timeout_seconds": 30,
+  "test_cases_file": "../data/test_cases.json"
+}

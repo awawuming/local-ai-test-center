@@ -185,6 +185,17 @@ local-ai-test-center/
 └─ README.en.md            # English documentation
 ```
 
+## 外设集成（可选）
+
+`integrations/` 提供四个独立适配器，核心运行时不会自动加载它们：
+
+- 核心结果 → 报告生成器输入、历史归档；
+- 核心客户端 → 本地 Mock API（`LATC_CONFIG` 选择配置）；
+- 异常数据集 → 可审计转换目录（204 条中 0 条可直接执行，需人工补断言）；
+- 核心结果 → Streamlit 组件输入，附带回环绑定、关闭遥测的启动脚本。
+
+完整命令、模式对照和回滚步骤见 [docs/INTEGRATION_GUIDE.md](docs/INTEGRATION_GUIDE.md)。
+
 ## 适合学习哪些知识
 
 1. 使用 `requests.Session` 管理连接，并处理本地代理问题。
@@ -199,9 +210,10 @@ local-ai-test-center/
 
 ## 已完成的本地验证
 
-验证环境：Windows 11、pytest 9.2.0；离线套件已在 Python 3.10.21、3.11.16、3.12.14、3.13.15、3.14.4 上分别运行。
+验证环境：Windows 11、Python 3.14.4、pytest 9.2.0；GitHub Actions 矩阵覆盖 Python 3.10–3.14。
 
-- 离线回归：每个 Python 版本均为 **117 passed，9 skipped**（共收集 126 项）；跳过项为未显式启用的真实 API 测试。
+- 离线回归（本机 Python 3.14.4）：**200 passed，15 skipped**（共收集 215 项）；跳过项为未显式启用的真实 API 测试和未设置外部项目路径的集成契约测试。
+- 设置四个外部项目环境变量后：**206 passed，9 skipped**，外部契约测试全部执行。
 - 网页选择 `addition` 调用真实 `deepseek-r1:8b`：**3 passed，0 failed**。
 - 已验证模型、提示词和超时参数传递、实时状态轮询与 HTML 报告访问。
 - 已验证 Host/Origin 校验、重复启动冲突、子进程启动失败、非零退出、结果文件缺失/损坏/过期，以及报告页 CSP 在 Edge 中的实际渲染。

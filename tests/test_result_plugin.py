@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
 
 from app.result_plugin import ResultCollector
+from app.results import results_validation_error
 
 pytest_plugins = ["pytester"]
 pytestmark = pytest.mark.unit
@@ -16,30 +18,53 @@ pytestmark = pytest.mark.unit
 def run_with_results(pytester: pytest.Pytester, source: str):
     output = pytester.path / "results.json"
     test_path = pytester.makepyfile(source)
-    result = pytester.runpytest(
-        "-o",
-        "addopts=",
-        "-p",
-        "app.result_plugin",
-        f"--results-json={output}",
-        str(test_path),
-    )
+    previous_run_id = os.environ.get("LATC_RUN_ID")
+    os.environ["LATC_RUN_ID"] = "test-run"
+    try:
+        result = pytester.runpytest(
+            "-o",
+            "addopts=",
+            "-p",
+            "app.result_plugin",
+            f"--results-json={output}",
+            str(test_path),
+        )
+    finally:
+        if previous_run_id is None:
+            os.environ.pop("LATC_RUN_ID", None)
+        else:
+            os.environ["LATC_RUN_ID"] = previous_run_id
     payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["run_id"] == "test-run"
+    assert results_validation_error(payload) is None
     return result, payload
 
 
-def assert_counts(payload: dict, *, total: int, passed: int, failed: int, skipped: int):
+def assert_counts(
+    payload: dict,
+    *,
+    total: int,
+    passed: int,
+    failed: int,
+    skipped: int,
+    errors: int = 0,
+    collection_errors: int = 0,
+):
     summary = payload["summary"]
     assert {
         "total": summary["total"],
         "passed": summary["passed"],
         "failed": summary["failed"],
+        "errors": summary["errors"],
         "skipped": summary["skipped"],
+        "collection_errors": summary["collection_errors"],
     } == {
         "total": total,
         "passed": passed,
         "failed": failed,
+        "errors": errors,
         "skipped": skipped,
+        "collection_errors": collection_errors,
     }
     assert summary["duration"] == round(
         sum(test["duration"] for test in payload["tests"]), 3
@@ -74,8 +99,8 @@ def test_setup_failure_is_not_counted_as_passed(pytester: pytest.Pytester):
     assert result.ret == pytest.ExitCode.TESTS_FAILED
     assert result.parseoutcomes()["errors"] == 1
     assert payload["exit_status"] == pytest.ExitCode.TESTS_FAILED
-    assert_counts(payload, total=1, passed=0, failed=1, skipped=0)
-    assert payload["tests"][0]["outcome"] == "failed"
+    assert_counts(payload, total=1, passed=0, failed=0, errors=1, skipped=0)
+    assert payload["tests"][0]["outcome"] == "error"
     assert "setup exploded" in payload["tests"][0]["message"]
 
 
@@ -136,8 +161,8 @@ def test_teardown_failure_makes_passed_call_fail(pytester: pytest.Pytester):
     assert result.ret == pytest.ExitCode.TESTS_FAILED
     assert result.parseoutcomes()["errors"] == 1
     assert payload["exit_status"] == pytest.ExitCode.TESTS_FAILED
-    assert_counts(payload, total=1, passed=0, failed=1, skipped=0)
-    assert payload["tests"][0]["outcome"] == "failed"
+    assert_counts(payload, total=1, passed=0, failed=0, errors=1, skipped=0)
+    assert payload["tests"][0]["outcome"] == "error"
     assert "teardown exploded" in payload["tests"][0]["message"]
 
 
@@ -151,7 +176,8 @@ def test_later_skip_does_not_hide_call_failure(pytester: pytest.Pytester):
         """
     )
     result, payload = run_with_results(
-        pytester, 'def test_fails_before_teardown(): raise AssertionError("call failed")'
+        pytester,
+        'def test_fails_before_teardown(): raise AssertionError("call failed")',
     )
 
     assert result.ret == pytest.ExitCode.TESTS_FAILED
@@ -200,6 +226,22 @@ def test_empty_session_has_valid_summary_and_exit_status(pytester: pytest.Pytest
     assert payload["summary"]["duration"] == 0
 
 
+def test_collection_error_is_counted_separately(pytester: pytest.Pytester):
+    result, payload = run_with_results(pytester, "def test_broken(:\n    pass")
+
+    assert result.ret == pytest.ExitCode.INTERRUPTED
+    assert payload["tests"] == []
+    assert_counts(
+        payload,
+        total=0,
+        passed=0,
+        failed=0,
+        skipped=0,
+        errors=0,
+        collection_errors=1,
+    )
+
+
 def test_json_is_written_as_utf8_without_ascii_escaping(pytester: pytest.Pytester):
     output = pytester.path / "nested" / "结果.json"
     test_path = pytester.makepyfile("def test_中文结果(): pass")
@@ -223,7 +265,11 @@ def test_duration_accumulates_all_test_phases(tmp_path):
     collector = ResultCollector(tmp_path / "results.json")
     item = SimpleNamespace(name="test_duration")
 
-    for when, duration in [("setup", 0.11111), ("call", 0.22222), ("teardown", 0.33333)]:
+    for when, duration in [
+        ("setup", 0.11111),
+        ("call", 0.22222),
+        ("teardown", 0.33333),
+    ]:
         report = SimpleNamespace(
             nodeid="test_duration.py::test_duration",
             when=when,

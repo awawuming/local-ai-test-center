@@ -9,13 +9,18 @@ from pathlib import Path
 
 from .cases import load_test_cases
 from .client import OllamaClient
-from .config import DEFAULT_CONFIG_PATH, load_config
+from .config import load_config
 from .errors import ConfigError, OllamaError
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="检查 Local AI Test Center 运行环境")
-    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="配置文件路径；缺省时使用 LATC_CONFIG，再回退到 config.json",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 

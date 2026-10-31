@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from .errors import ConfigError
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
+CONFIG_ENV_VAR = "LATC_CONFIG"
 
 
 @dataclass(frozen=True)
@@ -46,10 +48,23 @@ def _read_json(path: Path, description: str) -> object:
         ) from exc
 
 
-def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> Settings:
-    """Read settings and reject missing or invalid values early."""
+def default_config_path() -> Path:
+    """Allow an alternate config (for example a Mock profile) without editing files."""
 
-    config_path = Path(path).resolve()
+    override = os.environ.get(CONFIG_ENV_VAR)
+    return Path(override) if override else DEFAULT_CONFIG_PATH
+
+
+def load_config(path: str | Path | None = None) -> Settings:
+    """Read settings and reject missing or invalid values early.
+
+    ``path`` wins when given; otherwise ``LATC_CONFIG`` is used, falling back to
+    the repository's ``config.json``.
+    """
+
+    config_path = (
+        Path(path).resolve() if path is not None else default_config_path().resolve()
+    )
     data = _read_json(config_path, "配置文件")
     if not isinstance(data, dict):
         raise ConfigError("配置文件顶层必须是 JSON 对象")

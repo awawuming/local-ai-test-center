@@ -10,6 +10,7 @@ installed Chrome or Edge is used directly through ``--headless --dump-dom``.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -34,6 +35,11 @@ _BROWSER_CANDIDATES = (
 
 
 def find_browser() -> Path | None:
+    configured = os.environ.get("CHROME_BIN")
+    if configured:
+        candidate = Path(configured)
+        if candidate.is_file():
+            return candidate
     for candidate in _BROWSER_CANDIDATES:
         if candidate.is_file():
             return candidate
@@ -45,6 +51,7 @@ def find_browser() -> Path | None:
 
 
 BROWSER = find_browser()
+REQUIRE_BROWSER = os.environ.get("LATC_REQUIRE_BROWSER") == "1"
 
 
 def build_harness(directory: Path) -> Path:
@@ -98,8 +105,13 @@ def run_harness(
     )
 
 
-@pytest.mark.skipif(BROWSER is None, reason="需要本机 Chrome 或 Edge 做真实 DOM 验证")
+@pytest.mark.skipif(
+    BROWSER is None and not REQUIRE_BROWSER,
+    reason="需要本机 Chrome 或 Edge 做真实 DOM 验证",
+)
 def test_console_dom_status_and_toast_rendering(tmp_path):
+    if BROWSER is None:
+        pytest.fail("LATC_REQUIRE_BROWSER=1，但未找到 Chrome/Chromium")
     page = build_harness(tmp_path)
     completed = run_harness(BROWSER, page, tmp_path / "profile")
 

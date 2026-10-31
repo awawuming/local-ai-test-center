@@ -14,13 +14,13 @@ import uuid
 import webbrowser
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from .cases import load_test_cases
 from .client import OllamaClient
 from .config import PROJECT_ROOT, load_config
 from .errors import ConfigError, OllamaError
+from .results import results_are_renderable, results_validation_error
 
 STATIC_DIR = PROJECT_ROOT / "web"
 REPORT_PATH = PROJECT_ROOT / "reports" / "web-report.html"
@@ -41,88 +41,7 @@ STATIC_FILES = {
 }
 
 
-_RESULT_OUTCOMES = frozenset({"passed", "failed", "skipped"})
-_SUMMARY_COUNTS = ("total", "passed", "failed", "skipped")
 _REAP_TIMEOUT = 10.0
-
-
-def _is_non_negative_int(value: object) -> bool:
-    """Accept real integers only; bool is not a count."""
-
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
-
-
-def _is_non_negative_finite_number(value: object) -> bool:
-    """Reject bools, NaN, Infinity, oversized ints, and negative durations."""
-
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    try:
-        return math.isfinite(value) and value >= 0
-    except OverflowError:
-        # int is too large to compare as a float, so it is not a duration.
-        return False
-
-
-def _results_validation_error(payload: object) -> str | None:
-    """Return the first reason the structured result cannot be trusted."""
-
-    if not isinstance(payload, dict):
-        return "顶层不是 JSON 对象"
-    run_id = payload.get("run_id")
-    if not isinstance(run_id, str) or not run_id:
-        return "run_id 缺失或不是非空字符串"
-    finished_at = payload.get("finished_at")
-    if not isinstance(finished_at, str) or not finished_at:
-        return "finished_at 缺失或不是非空字符串"
-    if not _is_non_negative_int(payload.get("exit_status")):
-        return "exit_status 必须是非负整数"
-    summary = payload.get("summary")
-    if not isinstance(summary, dict):
-        return "summary 必须是 JSON 对象"
-    tests = payload.get("tests")
-    if not isinstance(tests, list):
-        return "tests 必须是列表"
-
-    for field in _SUMMARY_COUNTS:
-        if not _is_non_negative_int(summary.get(field)):
-            return f"summary.{field} 必须是非负整数"
-    if not _is_non_negative_finite_number(summary.get("duration")):
-        return "summary.duration 必须是有限非负数字"
-    if summary["total"] != summary["passed"] + summary["failed"] + summary["skipped"]:
-        return "summary.total 与通过、失败、跳过计数之和不一致"
-    if len(tests) != summary["total"]:
-        return "tests 数量与 summary.total 不一致"
-
-    counts = {"passed": 0, "failed": 0, "skipped": 0}
-    for index, test in enumerate(tests):
-        if not isinstance(test, dict):
-            return f"tests[{index}] 不是 JSON 对象"
-        nodeid = test.get("nodeid")
-        if not isinstance(nodeid, str) or not nodeid:
-            return f"tests[{index}].nodeid 缺失或不是非空字符串"
-        name = test.get("name")
-        if not isinstance(name, str) or not name:
-            return f"tests[{index}].name 缺失或不是非空字符串"
-        outcome = test.get("outcome")
-        if not isinstance(outcome, str) or outcome not in _RESULT_OUTCOMES:
-            return f"tests[{index}].outcome 不在允许枚举中"
-        if not _is_non_negative_finite_number(test.get("duration")):
-            return f"tests[{index}].duration 必须是有限非负数字"
-        if not isinstance(test.get("message"), str):
-            return f"tests[{index}].message 必须是字符串"
-        counts[outcome] += 1
-
-    for field in _SUMMARY_COUNTS[1:]:
-        if counts[field] != summary[field]:
-            return f"summary.{field} 与 tests 逐项统计不一致"
-    return None
-
-
-def _results_are_renderable(payload: object) -> bool:
-    """Reject result shapes the web UI cannot render or trust."""
-
-    return _results_validation_error(payload) is None
 
 
 def build_pytest_command(options: dict) -> list[str]:
@@ -310,8 +229,8 @@ class RunManager:
         if candidate_run_id != run_id:
             self._append_output("\n结构化结果不属于本次运行，已忽略。\n")
             return None, "stale"
-        if not _results_are_renderable(candidate):
-            reason = _results_validation_error(candidate)
+        if not results_are_renderable(candidate):
+            reason = results_validation_error(candidate)
             self._append_output(f"\n结构化结果格式无效（{reason}），已忽略。\n")
             return None, "invalid"
         return candidate, "valid"
@@ -452,7 +371,7 @@ class RunManager:
                 self._append_output(f"\n无法启动 pytest：{exc}\n")
                 self._append_output("pytest 未启动，本次运行没有结构化结果。\n")
             else:
-                self._append_output(f"$ python {' '.join(command[2:])}\n\n")
+                self._append_output(f"$ python {' '.join(command[1:])}\n\n")
                 output_status = self._collect_stdout(process)
                 returncode = self._reap_process(
                     process, stdout_drained=output_status == "complete"
@@ -468,6 +387,16 @@ class RunManager:
                             "\n无法确认进程真实退出码，本次运行不判定为通过。\n"
                         )
                     else:
+                        if results["summary"]["collection_errors"]:
+                            self._append_output(
+                                "\n测试收集阶段失败，存在无法导入的测试文件，"
+                                "本次运行不判定为通过。\n"
+                            )
+                        if results["summary"]["errors"]:
+                            self._append_output(
+                                "\n结构化结果中存在执行错误（setup/teardown），"
+                                "本次运行不判定为通过。\n"
+                            )
                         if results["summary"]["failed"]:
                             self._append_output(
                                 "\n结构化结果中存在失败用例，本次运行不判定为通过。\n"
@@ -484,6 +413,8 @@ class RunManager:
                 and result_status == "valid"
                 and results is not None
                 and results["summary"]["failed"] == 0
+                and results["summary"]["errors"] == 0
+                and results["summary"]["collection_errors"] == 0
                 and results["exit_status"] == returncode
             )
             with self._lock:

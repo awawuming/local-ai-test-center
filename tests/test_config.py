@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.cases import load_test_cases
-from app.config import load_config
+from app.config import CONFIG_ENV_VAR, default_config_path, load_config
 from app.errors import ConfigError
 
 pytestmark = pytest.mark.unit
@@ -66,6 +66,29 @@ def test_invalid_config_json_reports_location(tmp_path):
         load_config(config_path)
 
 
+def test_env_var_selects_mock_config(monkeypatch, tmp_path):
+    config_path = write_json(
+        tmp_path / "mock.json", VALID_CONFIG | {"model": "mock-model"}
+    )
+    monkeypatch.setenv(CONFIG_ENV_VAR, str(config_path))
+
+    assert default_config_path() == config_path
+    assert load_config().model == "mock-model"
+
+
+def test_explicit_config_path_beats_env_var(monkeypatch, tmp_path):
+    real = write_json(tmp_path / "real.json", VALID_CONFIG | {"model": "real-model"})
+    monkeypatch.setenv(CONFIG_ENV_VAR, str(tmp_path / "missing.json"))
+
+    assert load_config(real).model == "real-model"
+
+
+def test_missing_env_config_is_explained(monkeypatch, tmp_path):
+    monkeypatch.setenv(CONFIG_ENV_VAR, str(tmp_path / "missing.json"))
+    with pytest.raises(ConfigError, match="无法读取配置文件"):
+        load_config()
+
+
 def test_default_prompt_cases_are_reusable():
     settings = load_config()
     cases = load_test_cases(settings.test_cases_path)
@@ -83,8 +106,16 @@ def test_default_prompt_cases_are_reusable():
         (
             {
                 "cases": [
-                    {"id": "a", "prompt": "p", "rules": [{"type": "contains_any", "values": ["p"]}]},
-                    {"id": "a", "prompt": "p", "rules": [{"type": "contains_any", "values": ["p"]}]},
+                    {
+                        "id": "a",
+                        "prompt": "p",
+                        "rules": [{"type": "contains_any", "values": ["p"]}],
+                    },
+                    {
+                        "id": "a",
+                        "prompt": "p",
+                        "rules": [{"type": "contains_any", "values": ["p"]}],
+                    },
                 ]
             },
             "id 重复",

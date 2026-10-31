@@ -7,3 +7,8 @@ reports/*.css
 reports/*.js
 reports/*.json
 reports/*.png
+reports/history/
+reports/report-input/
+reports/report-output/
+reports/dataset-conversion.md
+integrations/mock/logs/

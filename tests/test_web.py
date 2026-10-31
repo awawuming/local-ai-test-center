@@ -518,7 +518,12 @@ def make_result_test(nodeid, outcome="passed", duration=0.01, message=""):
     }
 
 
-def valid_payload(run_id="run-1", exit_status=0, outcomes=("passed",)):
+def valid_payload(
+    run_id="run-1",
+    exit_status=0,
+    outcomes=("passed",),
+    collection_errors=0,
+):
     tests = [
         make_result_test(f"tests/test_demo.py::test_{outcome}_{index}", outcome)
         for index, outcome in enumerate(outcomes)
@@ -532,7 +537,9 @@ def valid_payload(run_id="run-1", exit_status=0, outcomes=("passed",)):
             "total": len(tests),
             "passed": counts["passed"],
             "failed": counts["failed"],
+            "errors": counts["error"],
             "skipped": counts["skipped"],
+            "collection_errors": collection_errors,
             "duration": round(sum(test["duration"] for test in tests), 3),
         },
         "tests": tests,
@@ -615,7 +622,7 @@ def test_execute_reads_matching_results_and_marks_passed(monkeypatch, tmp_path):
     assert state["results"]["summary"]["passed"] == 1
     assert state["results"]["tests"][0]["name"] == "test_passed_0"
     assert "line one" in state["output"]
-    assert "$ python pytest --verbose" in state["output"]
+    assert "$ python -m pytest --verbose" in state["output"]
     assert captured["kwargs"]["cwd"] == web.PROJECT_ROOT
     assert captured["kwargs"]["env"]["LATC_RUN_ID"] == "run-1"
     assert captured["kwargs"]["encoding"] == "utf-8"
@@ -728,6 +735,37 @@ def test_execute_rejects_failed_summary_even_with_zero_exit(monkeypatch, tmp_pat
     assert "不判定为通过" in state["output"]
 
 
+def test_execute_rejects_execution_errors_even_with_zero_exit(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch,
+        tmp_path,
+        payload=valid_payload(exit_status=0, outcomes=("error",)),
+        returncode=0,
+    )
+
+    assert state["status"] == "failed"
+    assert state["result_status"] == "valid"
+    assert state["results"]["summary"]["errors"] == 1
+    assert "执行错误" in state["output"]
+    assert "不判定为通过" in state["output"]
+
+
+def test_execute_rejects_collection_errors_even_with_zero_exit(monkeypatch, tmp_path):
+    state = execute_with_results(
+        monkeypatch,
+        tmp_path,
+        payload=valid_payload(exit_status=0, outcomes=(), collection_errors=1),
+        returncode=0,
+    )
+
+    assert state["status"] == "failed"
+    assert state["result_status"] == "valid"
+    assert state["results"]["summary"]["failed"] == 0
+    assert state["results"]["summary"]["collection_errors"] == 1
+    assert "测试收集阶段失败" in state["output"]
+    assert "不判定为通过" in state["output"]
+
+
 def _mutated(mutator, **kwargs):
     payload = valid_payload("run-1", **kwargs)
     mutator(payload)
@@ -738,6 +776,10 @@ INVALID_RESULT_CASES = {
     "missing-finished-at": lambda: _mutated(lambda p: p.pop("finished_at")),
     "empty-run-id": lambda: _mutated(lambda p: p.update(run_id="")),
     "missing-summary-field": lambda: _mutated(lambda p: p["summary"].pop("skipped")),
+    "missing-errors-count": lambda: _mutated(lambda p: p["summary"].pop("errors")),
+    "negative-collection-errors": lambda: _mutated(
+        lambda p: p["summary"].update(collection_errors=-1)
+    ),
     "summary-total-mismatch": lambda: _mutated(lambda p: p["summary"].update(total=2)),
     "test-count-mismatch": lambda: _mutated(
         lambda p: p["tests"].append(make_result_test("tests/test_demo.py::test_extra"))
@@ -762,7 +804,7 @@ INVALID_RESULT_CASES = {
     "bool-summary-count": lambda: _mutated(lambda p: p["summary"].update(passed=True)),
     "bool-exit-status": lambda: _mutated(lambda p: p.update(exit_status=True)),
     "unknown-outcome": lambda: _mutated(
-        lambda p: p["tests"][0].update(outcome="error")
+        lambda p: p["tests"][0].update(outcome="timeout")
     ),
     "non-string-message": lambda: _mutated(
         lambda p: p["tests"][0].update(message=None)

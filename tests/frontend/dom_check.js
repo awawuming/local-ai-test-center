@@ -45,10 +45,45 @@
         total: 2,
         passed: failed ? 1 : 2,
         failed: failed ? 1 : 0,
+        errors: 0,
         skipped: 0,
+        collection_errors: 0,
         duration: 0.11,
       },
       tests: tests,
+    };
+  }
+
+  function resultsWithError() {
+    return {
+      summary: {
+        total: 2,
+        passed: 1,
+        failed: 0,
+        errors: 1,
+        skipped: 0,
+        collection_errors: 0,
+        duration: 0.11,
+      },
+      tests: [
+        { outcome: "passed", name: "test_ok", nodeid: "tests/test_demo.py::test_ok", duration: 0.05, message: "" },
+        { outcome: "error", name: "test_setup", nodeid: "tests/test_demo.py::test_setup", duration: 0.06, message: "setup exploded" },
+      ],
+    };
+  }
+
+  function collectionErrorResults() {
+    return {
+      summary: {
+        total: 0,
+        passed: 0,
+        failed: 0,
+        errors: 0,
+        skipped: 0,
+        collection_errors: 1,
+        duration: 0,
+      },
+      tests: [],
     };
   }
 
@@ -113,6 +148,19 @@
       returncode: 1,
       results: null,
     }),
+    failedError: baseRun({
+      run_id: "run-10",
+      status: "failed",
+      returncode: 1,
+      results: resultsWithError(),
+    }),
+    collectionError: baseRun({
+      run_id: "run-11",
+      status: "failed",
+      result_status: "valid",
+      returncode: 2,
+      results: collectionErrorResults(),
+    }),
     unknownOutput: baseRun({ run_id: "run-9", output_status: "weird" }),
   };
 
@@ -159,6 +207,19 @@
     };
   }
 
+  function stubFetchSequence(responses) {
+    window.fetch = function (url) {
+      const key = String(url);
+      const payload = Object.prototype.hasOwnProperty.call(responses, key)
+        ? responses[key] : responses["*"];
+      return Promise.resolve({
+        ok: true,
+        headers: { get: function () { return "application/json"; } },
+        json: function () { return Promise.resolve(payload); },
+      });
+    };
+  }
+
   function expectWarning(label, run, expectedText, visible) {
     if (!render(label, run)) return;
     const state = warningState();
@@ -190,6 +251,24 @@
     expectWarning("failed-partial", fixtures.failedPartial, "日志采集不完整", true);
     check("failed-partial results retained", rows() === 2, rows());
     check("failed-partial hint failure", hintText().indexOf("失败用例") >= 0, hintText());
+
+    expectWarning("failed-error", fixtures.failedError, "", false);
+    check("failed-error hint", hintText().indexOf("执行错误") >= 0, hintText());
+    check("failed-error results retained", rows() === 2, rows());
+    check(
+      "failed-error badge",
+      document.querySelector("#results-body tr:nth-child(2) .status-pill").textContent.indexOf("错误") >= 0,
+      document.querySelector("#results-body tr:nth-child(2) .status-pill").textContent
+    );
+    elements.resultFilter.value = "error";
+    renderResults();
+    check("error filter", rows() === 1, rows());
+    elements.resultFilter.value = "all";
+    renderResults();
+
+    expectWarning("collection-error", fixtures.collectionError, "", false);
+    check("collection-error hint", hintText().indexOf("收集失败") >= 0, hintText());
+    check("collection-error results empty", rows() === 0, rows());
 
     expectWarning("failed-output-failed", fixtures.failedOutputFailed, "未能采集到测试输出", true);
 
@@ -226,6 +305,20 @@
     check(
       "toast failed-partial",
       toast.text.indexOf("测试未通过") >= 0 && toast.text.indexOf("日志采集不完整") >= 0,
+      toast.text
+    );
+
+    toast = toastState(fixtures.failedError);
+    check(
+      "toast failed-error",
+      toast.text.indexOf("测试未通过") >= 0 && toast.text.indexOf("执行错误") >= 0,
+      toast.text
+    );
+
+    toast = toastState(fixtures.collectionError);
+    check(
+      "toast collection-error",
+      toast.text.indexOf("测试未通过") >= 0 && toast.text.indexOf("收集失败") >= 0,
       toast.text
     );
 
@@ -308,6 +401,37 @@
       "pollRun start-failed toast",
       pollToast.hidden === false && pollToast.textContent.indexOf("启动失败") >= 0,
       pollToast.textContent
+    );
+
+    // Reloading the page while a run is active must resume polling.
+    const runningRun = baseRun({
+      run_id: "run-refresh",
+      status: "running",
+      execution_status: null,
+      result_status: null,
+      output_status: null,
+      returncode: null,
+      results: null,
+      output: "",
+      elapsed: 1.0,
+    });
+    stubFetchSequence({
+      "/api/bootstrap": {
+        config: { base_url: "http://127.0.0.1:11434", model: "demo", timeout_seconds: 180 },
+        cases: [],
+        ollama: { online: true, models: ["demo"], error: "" },
+        run: runningRun,
+      },
+      "/api/status": baseRun({ run_id: "run-refresh" }),
+    });
+    await loadBootstrap();
+    await new Promise(function (resolve) { setTimeout(resolve, 30); });
+    check("refresh resumes polling", state.running === false, state.running);
+    const refreshToast = document.getElementById("toast");
+    check(
+      "refresh toast",
+      refreshToast.hidden === false && refreshToast.textContent.indexOf("测试完成") >= 0,
+      refreshToast.textContent
     );
   } catch (error) {
     check("harness completed", false, error && error.stack ? error.stack : error);
