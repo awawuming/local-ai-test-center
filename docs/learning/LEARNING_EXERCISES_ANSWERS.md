@@ -183,7 +183,7 @@ try:
     print(r.status_code)
 except Exception as exc:
     print(type(exc).__name__, exc)
-# 输出：ProxyError ... 192.168.1.5:8502 ...
+# 输出：ProxyError ... 192.0.2.10:8502 ...
 
 # 关闭环境信任
 s = requests.Session()

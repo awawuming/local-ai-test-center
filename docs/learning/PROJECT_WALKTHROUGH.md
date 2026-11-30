@@ -409,7 +409,7 @@ except requests.exceptions.RequestException # 最后
 
 **设计取舍**：`chat()` 是一个便利方法（`app/client.py:122`），生产路径没有使用它，测试用它验证“一条龙”行为。它存在是为了给学习者一个最小可读的调用示例，不增加生产耦合。
 
-**如果去掉 `trust_env=False`**：本机若设置了 `HTTP_PROXY`/`HTTPS_PROXY`，`127.0.0.1` 也可能被代理接管。本次分析就实际遇到了这个现象：默认 `requests.get("http://127.0.0.1:11434/api/tags")` 返回 `ProxyError`，指向 `192.168.1.5:8502`；设置 `trust_env=False` 后返回 200。这不是理论风险。
+**如果去掉 `trust_env=False`**：本机若设置了 `HTTP_PROXY`/`HTTPS_PROXY`，`127.0.0.1` 也可能被代理接管。本次分析就实际遇到了这个现象：默认 `requests.get("http://127.0.0.1:11434/api/tags")` 返回 `ProxyError`，指向 `192.0.2.10:8502`；设置 `trust_env=False` 后返回 200。这不是理论风险。
 
 ### 6.4 `app/validation.py` — 回答评价
 
