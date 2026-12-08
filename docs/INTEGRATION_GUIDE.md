@@ -31,7 +31,7 @@ python -m pytest -m api --run-api
 python -m integrations.archive_results reports\web-results.json
 ```
 
-归档文件写入 `reports\history\`。核心本身没有历史机制；每次运行仍会覆盖 `reports\web-results.json`，历史只来自归档目录。重复 `run_id` 或同名文件会自动追加序号，不会覆盖旧文件。
+归档文件写入 `reports\history\`。核心本身没有历史机制；每次运行仍会覆盖 `reports\web-results.json`，历史只来自归档目录。重复 `run_id` 或同名文件会自动追加序号，不会覆盖旧文件。 多个归档进程可以安全写入同一目录；只有完整写完的 JSON 才会发布。非 Windows 的归档目录需支持同目录硬链接，无法安全写入时命令会报错，不降级为覆盖。
 
 ## 2. 报告生成器
 
@@ -45,6 +45,7 @@ python -m report_generator $inputs --output-dir reports\report-output
 多次运行时按时间顺序传文件，最后一个必须是“当前运行”；通配符顺序不保证，建议显式列出文件。
 
 - `report_adapter` 把 pytest 的 `nodeid/outcome/秒` 转换为报告所需的 `case_id/status/毫秒`。
+- 只要 pytest 有收集错误，报告都会追加一条 `COLLECTION_ERROR` 汇总；已经执行的用例保留原状。核心结果只有错误数量，外设无法恢复具体收集错误。
 - 核心没有 `started_at` 和 `target`：前者用 `finished_at - summary.duration` 推导，后者默认取 `config.json` 的 `ollama:<model>@<base_url>`；可用 `--target` 覆盖。
 - 命令行运行产生的 `run_id` 可能为空；这种结果会被拒绝，请通过 Web 控制台运行或注入 `LATC_RUN_ID`。
 - 空运行会合成 `NO-TESTS` 或 `COLLECTION-ERROR` 用例，满足报告生成器“至少一条结果”的要求。
