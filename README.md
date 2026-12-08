@@ -155,7 +155,7 @@ python -m pytest --run-api --model deepseek-r1:8b --api-timeout 120 --case-id ad
 | `contains_any` | `values` | 至少包含一个关键词 |
 | `contains_all` | `values` | 包含全部必要关键词 |
 | `regex` | `pattern` | 使用 `re.search` 检查格式 |
-| `json_object` | `expected` | JSON 对象必须包含指定字段和值，允许额外字段 |
+| `json_object` | `expected` | 顶层可有额外字段；指定字段必须存在（含期望值为 null 时）。嵌套对象和数组按值匹配；布尔值不等于 0/1，1 和 1.0 等价 |
 
 模型回答具有随机性，因此项目避免对自由文本逐字匹配。API 契约和回答质量分别断言，便于区分接口故障与模型未遵守提示词。
 

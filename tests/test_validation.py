@@ -57,3 +57,31 @@ def test_blank_answer_is_reported():
 def test_invalid_rule_is_rejected(rule):
     with pytest.raises(ValueError):
         validate_rule(rule)
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected", "passes"),
+    [
+        ("{}", {"due": None}, False),
+        ('{"due":null,"extra":3}', {"due": None}, True),
+        ('{"count":true}', {"count": 1}, False),
+        ('{"enabled":0}', {"enabled": False}, False),
+        ('{"values":[false]}', {"values": [0]}, False),
+        ('{"meta":{"items":[1]}}', {"meta": {"items": [True]}}, False),
+        ('{"meta":{"items":[true,1.0]},"extra":0}', {"meta": {"items": [True, 1]}}, True),
+        ('{"value":1.0}', {"value": 1}, True),
+        ('{"list":[2,1]}', {"list": [1, 2]}, False),
+        ('{"meta":{"required":1,"extra":2}}', {"meta": {"required": 1}}, False),
+    ],
+    ids=[
+        "missing-is-not-null", "explicit-null-with-extra", "bool-is-not-a-count",
+        "number-is-not-a-bool", "nested-list-bool", "nested-object-array-bool",
+        "nested-json-match", "same-number", "array-order", "nested-object-exact",
+    ],
+)
+def test_json_object_compares_json_values(answer, expected, passes):
+    errors = validate_answer(answer, [{"type": "json_object", "expected": expected}])
+    assert (errors == []) is passes
+    if not passes:
+        assert len(errors) == 1
+        assert repr(next(iter(expected))) in errors[0]
