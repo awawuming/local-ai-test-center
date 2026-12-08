@@ -39,6 +39,25 @@ def validate_rule(rule: Mapping[str, Any]) -> None:
         raise ValueError("json_object 规则的 expected 必须是 JSON 对象")
 
 
+def _same_json_value(actual: object, expected: object) -> bool:
+    """Compare decoded JSON values, without treating booleans as numbers."""
+
+    pairs = [(actual, expected)]
+    while pairs:
+        left, right = pairs.pop()
+        if isinstance(right, dict):
+            if not isinstance(left, dict) or left.keys() != right.keys():
+                return False
+            pairs.extend((left[key], value) for key, value in right.items())
+        elif isinstance(right, list):
+            if not isinstance(left, list) or len(left) != len(right):
+                return False
+            pairs.extend(zip(left, right))
+        elif isinstance(left, bool) != isinstance(right, bool) or left != right:
+            return False
+    return True
+
+
 def _check_rule(answer: str, rule: Mapping[str, Any]) -> str | None:
     rule_type = rule["type"]
     if rule_type == "contains_any":
@@ -60,8 +79,10 @@ def _check_rule(answer: str, rule: Mapping[str, Any]) -> str | None:
         if not isinstance(actual, dict):
             return "回答的 JSON 顶层不是对象"
         for key, expected_value in rule["expected"].items():
-            if actual.get(key) != expected_value:
-                return f"JSON 字段 {key!r} 应为 {expected_value!r}，实际为 {actual.get(key)!r}"
+            if key not in actual:
+                return f"JSON 缺少字段 {key!r}"
+            if not _same_json_value(actual[key], expected_value):
+                return f"JSON 字段 {key!r} 应为 {expected_value!r}，实际为 {actual[key]!r}"
     return None
 
 

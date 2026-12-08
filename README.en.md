@@ -155,7 +155,7 @@ Prompt scenarios live in `data/test_cases.json`. Each item has a unique `id`, a 
 | `contains_any` | `values` | At least one keyword must be present |
 | `contains_all` | `values` | All required keywords must be present |
 | `regex` | `pattern` | Checks the answer with `re.search` |
-| `json_object` | `expected` | Requires a JSON object with the specified fields and values; extra fields are allowed |
+| `json_object` | `expected` | Top-level extras are allowed; each specified field must exist, even for null. Nested objects and arrays are matched in full. Booleans differ from 0/1; 1 and 1.0 match |
 
 Model output is non-deterministic, so the project avoids exact matching for free-form text. API contracts and answer quality are asserted separately to distinguish transport/schema failures from a model not following instructions.
 
