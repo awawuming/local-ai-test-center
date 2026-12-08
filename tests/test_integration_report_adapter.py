@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from pathlib import Path
 
 import pytest
 
+from integrations import archive_results
 from integrations.archive_results import ArchiveError, archive_payload
 from integrations.report_adapter import (
     ReportAdapterError,
@@ -125,6 +128,29 @@ def test_adapt_results_synthesises_collection_error_case():
     assert adapted.warnings and "收集错误" in adapted.warnings[0]
 
 
+def test_adapt_results_keeps_partial_collection_failure():
+    payload = make_payload()
+    payload["summary"]["collection_errors"] = 2
+    payload["tests"][1].update(
+        nodeid="COLLECTION-ERROR", outcome="passed", message=""
+    )
+    payload["summary"].update(passed=2, failed=0)
+
+    adapted = adapt_results(payload, target=TARGET)
+
+    assert [item["status"] for item in adapted.payload["results"]] == [
+        "passed", "passed", "error",
+    ]
+    first, second, failure = adapted.payload["results"]
+    assert first["case_id"] == payload["tests"][0]["nodeid"]
+    assert second["case_id"] == "COLLECTION-ERROR"
+    assert failure["case_id"].startswith("COLLECTION-ERROR-")
+    assert len({result["case_id"] for result in (first, second, failure)}) == 3
+    assert failure["error_code"] == "COLLECTION_ERROR"
+    assert "2 项" in failure["error_message"]
+    assert adapted.warnings and "收集错误" in adapted.warnings[0]
+
+
 def test_adapt_results_synthesises_no_tests_case():
     payload = make_payload(
         exit_status=5,
@@ -194,6 +220,42 @@ def test_archive_payload_does_not_overwrite_existing_file(tmp_path):
     original = first.read_text(encoding="utf-8")
     archive_payload(make_payload(run_id="run-1"), tmp_path)
     assert first.read_text(encoding="utf-8") == original
+
+
+def test_archive_payload_keeps_all_same_name_concurrent_entries(tmp_path):
+    existing = archive_payload(make_payload(run_tag="pre-existing"), tmp_path)
+    run_count = 12
+    all_ready = Barrier(run_count)
+
+    def archive_one(run_tag):
+        all_ready.wait(timeout=5)
+        return archive_payload(make_payload(run_tag=run_tag), tmp_path)
+
+    with ThreadPoolExecutor(max_workers=run_count) as workers:
+        paths = list(workers.map(archive_one, range(run_count)))
+
+    assert existing not in paths
+    assert len(set(paths)) == run_count
+    assert {p for p in tmp_path.iterdir()} == {existing, *paths}
+    assert json.loads(existing.read_text(encoding="utf-8"))["run_tag"] == "pre-existing"
+    assert {
+        json.loads(path.read_text(encoding="utf-8"))["run_tag"] for path in paths
+    } == set(range(run_count))
+
+
+def test_archive_payload_cleans_temporary_file_if_publication_fails(
+    tmp_path, monkeypatch
+):
+    def cannot_publish(temporary, path):
+        assert temporary.is_file()
+        assert not path.exists()
+        raise PermissionError("fixture publication denied")
+
+    monkeypatch.setattr(archive_results, "_publish_without_overwrite", cannot_publish)
+    with pytest.raises(ArchiveError, match="无法安全写入归档"):
+        archive_payload(make_payload(), tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_report_generator_contract_when_available(monkeypatch):

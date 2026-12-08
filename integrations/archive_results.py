@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from app.config import PROJECT_ROOT
 from app.results import results_validation_error
@@ -25,12 +27,22 @@ _UNSAFE_FILENAME = re.compile(r"[^A-Za-z0-9_-]+")
 
 
 class ArchiveError(ValueError):
-    """The source file is unreadable or is not a valid core result."""
+    """The input is invalid or cannot be archived safely."""
 
 
 def _safe_part(value: str) -> str:
     cleaned = _UNSAFE_FILENAME.sub("_", value).strip("._")
     return cleaned or "unknown"
+
+
+def _publish_without_overwrite(temporary: Path, path: Path) -> None:
+    """Atomically publish complete contents; FileExistsError means retry."""
+
+    if os.name == "nt":
+        # Unlike POSIX, Windows rename refuses to replace an existing target.
+        temporary.rename(path)
+    else:
+        os.link(temporary, path)
 
 
 def archive_payload(payload: object, history_dir: Path) -> Path:
@@ -43,21 +55,32 @@ def archive_payload(payload: object, history_dir: Path) -> Path:
 
     run_id = _safe_part(payload["run_id"])
     finished_at = _safe_part(payload["finished_at"])
-    history_dir.mkdir(parents=True, exist_ok=True)
-
     stem = f"{finished_at}_{run_id}"
-    path = history_dir / f"{stem}.json"
-    counter = 1
-    while path.exists():
-        path = history_dir / f"{stem}-{counter}.json"
-        counter += 1
+    temporary = None
+    try:
+        history_dir.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", delete=False, dir=history_dir,
+            prefix=".archive-", suffix=".tmp",
+        ) as file:
+            temporary = Path(file.name)
+            json.dump(payload, file, ensure_ascii=False, indent=2)
+            file.write("\n")
 
-    temporary = history_dir / f"{path.name}.tmp"
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    temporary.replace(path)
-    return path
+        counter = 0
+        while True:
+            basename = f"{stem}-{counter}" if counter else stem
+            path = history_dir / f"{basename}.json"
+            try:
+                _publish_without_overwrite(temporary, path)
+                return path
+            except FileExistsError:
+                counter += 1
+    except OSError as exc:
+        raise ArchiveError(f"无法安全写入归档 {history_dir}：{exc}") from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def archive_file(source: Path, history_dir: Path = DEFAULT_HISTORY_DIR) -> Path:

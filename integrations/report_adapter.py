@@ -65,14 +65,21 @@ def _case_category(nodeid: str) -> str:
     return prefix or "unknown"
 
 
-def _synthetic_case(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
-    """Represent an empty run so the report generator's >=1 result rule holds."""
+def _synthetic_case(
+    payload: dict[str, Any], case_ids: set[str]
+) -> tuple[dict[str, Any], str]:
+    """Keep collection errors visible without discarding completed tests."""
 
     collection_errors = payload["summary"]["collection_errors"]
     if collection_errors:
+        case_id = _COLLECTION_CASE_ID
+        suffix = 1
+        while case_id in case_ids:
+            case_id = f"{_COLLECTION_CASE_ID}-{suffix}"
+            suffix += 1
         return (
             {
-                "case_id": _COLLECTION_CASE_ID,
+                "case_id": case_id,
                 "title": "测试收集阶段失败",
                 "category": "collection",
                 "status": "error",
@@ -80,7 +87,7 @@ def _synthetic_case(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
                 "error_code": "COLLECTION_ERROR",
                 "error_message": f"收集阶段失败 {collection_errors} 项；核心结果未保留详情",
             },
-            "本次运行没有逐项结果，已生成一条收集错误用例",
+            "已生成一条收集错误汇总，非实际执行的测试用例",
         )
     return (
         {
@@ -136,11 +143,11 @@ def adapt_results(
     summary = payload["summary"]
     tests = payload["tests"]
 
-    if tests:
-        results = [_adapt_test(test) for test in tests]
-    else:
-        synthetic, note = _synthetic_case(payload)
-        results = [synthetic]
+    results = [_adapt_test(test) for test in tests]
+    if summary["collection_errors"] or not results:
+        case_ids = {result["case_id"] for result in results}
+        synthetic, note = _synthetic_case(payload, case_ids)
+        results.append(synthetic)
         warnings.append(note)
 
     if started_at is None:
