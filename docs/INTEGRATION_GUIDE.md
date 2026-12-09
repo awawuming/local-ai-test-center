@@ -45,6 +45,7 @@ python -m report_generator $inputs --output-dir reports\report-output
 多次运行时按时间顺序传文件，最后一个必须是“当前运行”；通配符顺序不保证，建议显式列出文件。
 
 - `report_adapter` 把 pytest 的 `nodeid/outcome/秒` 转换为报告所需的 `case_id/status/毫秒`。
+- 输出文件名为 `run-可读片段-SHA256.json`，以完整 `run_id` 区分，原 ID 在 JSON 中不变。同一 ID 重导出覆盖其带哈希的新文件；旧版无哈希导出文件不会自动删除或迁移。整目录重导出时请使用新输出目录，以免后续报表重复读到旧文件。
 - 只要 pytest 有收集错误，报告都会追加一条 `COLLECTION_ERROR` 汇总；已经执行的用例保留原状。核心结果只有错误数量，外设无法恢复具体收集错误。
 - 核心没有 `started_at` 和 `target`：前者用 `finished_at - summary.duration` 推导，后者默认取 `config.json` 的 `ollama:<model>@<base_url>`；可用 `--target` 覆盖。
 - 命令行运行产生的 `run_id` 可能为空；这种结果会被拒绝，请通过 Web 控制台运行或注入 `LATC_RUN_ID`。

@@ -15,9 +15,11 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -176,21 +178,35 @@ def default_target(config_path: str | Path | None = None) -> str:
 
 
 def _safe_run_name(run_id: str) -> str:
-    cleaned = _UNSAFE_FILENAME.sub("_", run_id).strip("._")
-    return cleaned or "run"
+    cleaned = _UNSAFE_FILENAME.sub("_", run_id).strip("._")[:48].rstrip("._")
+    digest = hashlib.sha256(run_id.encode("utf-8")).hexdigest()
+    # Always prefix and hash: case folding and lossy cleanup can both alias IDs.
+    return f"run-{cleaned or 'id'}-{digest}"
 
 
 def write_adapted_run(adapted: AdaptedRun, output_dir: Path) -> Path:
-    """Write one adapted run using the run_id as a stable filename."""
+    """Write a portable, stable file; re-exporting one ID replaces that ID only."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"{_safe_run_name(adapted.payload['run_id'])}.json"
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(adapted.payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
+    data = json.dumps(adapted.payload, ensure_ascii=False, indent=2) + "\n"
+    # Unique temp names also isolate concurrent writers targeting the same ID.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=output_dir,
+            prefix=".report-",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(data)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return path
 
 
