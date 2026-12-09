@@ -130,3 +130,38 @@ def test_invalid_prompt_cases_are_rejected(tmp_path, data, message):
     case_path = write_json(tmp_path / "cases.json", data)
     with pytest.raises(ConfigError, match=message):
         load_test_cases(case_path)
+
+
+@pytest.mark.parametrize(
+    ("filename", "loader", "description"),
+    [
+        ("settings.json", load_config, "配置文件"),
+        ("prompts.json", load_test_cases, "测试用例文件"),
+    ],
+)
+def test_invalid_utf8_reports_document_path(tmp_path, filename, loader, description):
+    path = tmp_path / filename
+    path.write_bytes(b"{\xff}")
+    with pytest.raises(ConfigError) as error:
+        loader(path)
+    assert description in str(error.value)
+    assert str(path) in str(error.value)
+    assert "UTF-8" in str(error.value)
+
+
+@pytest.mark.parametrize("invalid_type", [[], {}, 42, None, "unknown"])
+def test_bad_rule_type_reports_case_and_rule_number(tmp_path, invalid_type):
+    path = write_json(
+        tmp_path / "cases.json",
+        {"cases": [{"id": "identify_me", "prompt": "p", "rules": [
+            {"type": "contains_all", "values": ["a"]},
+            {"type": invalid_type},
+        ]}]},
+    )
+    with pytest.raises(ConfigError) as error:
+        load_test_cases(path)
+    message = str(error.value)
+    assert str(path) in message
+    assert "identify_me" in message
+    assert "第 2 条" in message
+    assert "不支持的规则类型" in message
