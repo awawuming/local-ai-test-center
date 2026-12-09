@@ -16,7 +16,7 @@ def validate_rule(rule: Mapping[str, Any]) -> None:
     if not isinstance(rule, Mapping):
         raise ValueError("每条规则必须是 JSON 对象")
     rule_type = rule.get("type")
-    if rule_type not in SUPPORTED_RULES:
+    if not isinstance(rule_type, str) or rule_type not in SUPPORTED_RULES:
         raise ValueError(f"不支持的规则类型：{rule_type!r}")
 
     if rule_type in {"contains_any", "contains_all"}:

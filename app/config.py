@@ -37,6 +37,8 @@ class Settings:
 def _read_json(path: Path, description: str) -> object:
     try:
         text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{description}不是有效 UTF-8：{path}") from exc
     except OSError as exc:
         raise ConfigError(f"无法读取{description}：{path}；{exc}") from exc
 

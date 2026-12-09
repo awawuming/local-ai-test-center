@@ -47,11 +47,13 @@ def load_test_cases(path: str | Path) -> list[PromptCase]:
             raise ConfigError(f"测试用例 {case_id} 的 prompt 必须是非空字符串")
         if not isinstance(rules, list) or not rules:
             raise ConfigError(f"测试用例 {case_id} 的 rules 必须是非空数组")
-        for rule in rules:
+        for rule_index, rule in enumerate(rules, start=1):
             try:
                 validate_rule(rule)
             except ValueError as exc:
-                raise ConfigError(f"测试用例 {case_id} 的规则无效：{exc}") from exc
+                raise ConfigError(
+                    f"测试用例 {case_id} 的规则无效（第 {rule_index} 条；{case_path}）：{exc}"
+                ) from exc
 
         seen_ids.add(case_id)
         cases.append(PromptCase(case_id, prompt.strip(), tuple(rules)))
