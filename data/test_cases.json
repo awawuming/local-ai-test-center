@@ -5,8 +5,8 @@
       "prompt": "只回答数字：1+1等于几？不要输出推理过程或其他文字。",
       "rules": [
         {
-          "type": "contains_any",
-          "values": ["2", "二"]
+          "type": "regex",
+          "pattern": "\\A\\s*(?:2|２|二)\\s*\\Z"
         }
       ]
     },
